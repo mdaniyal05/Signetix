@@ -53,6 +53,12 @@ def _decode_frame(data: str) -> np.ndarray | None:
     return cv2.imdecode(buffer, cv2.IMREAD_COLOR)
 
 
+def _decode_features(data: object) -> np.ndarray | None:
+    if not isinstance(data, list) or len(data) != config.FRAME_FEATURE_DIM:
+        return None
+    return np.asarray(data, dtype=np.float32)
+
+
 @app.websocket("/ws")
 async def recognition_socket(websocket: WebSocket) -> None:
     # Each connection gets its own recognizer state but shares the loaded model.
@@ -70,7 +76,7 @@ async def recognition_socket(websocket: WebSocket) -> None:
         try:
             while True:
                 message = await websocket.receive_json()
-                if message.get("type") == "frame":
+                if message.get("type") in ("frame", "features"):
                     state["latest"] = message
                     state["seq"] += 1
         except WebSocketDisconnect:
@@ -95,14 +101,21 @@ async def recognition_socket(websocket: WebSocket) -> None:
 
             # One bad frame/send must not kill the connection.
             try:
-                frame = _decode_frame(message["data"])
-                if frame is None:
-                    continue
-
                 timestamp = float(message.get("t", time.monotonic()))
-                prediction = await asyncio.to_thread(
-                    recognizer.process_frame, frame, timestamp
-                )
+                if message.get("type") == "features":
+                    feature = _decode_features(message.get("data"))
+                    if feature is None:
+                        continue
+                    prediction = await asyncio.to_thread(
+                        recognizer.process_feature, feature, timestamp
+                    )
+                else:
+                    frame = _decode_frame(message["data"])
+                    if frame is None:
+                        continue
+                    prediction = await asyncio.to_thread(
+                        recognizer.process_frame, frame, timestamp
+                    )
 
                 if recognizer.is_signing != was_signing:
                     was_signing = recognizer.is_signing

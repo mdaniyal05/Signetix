@@ -13,7 +13,7 @@ sys.path.append(str(Path(__file__).resolve().parent.parent))
 import config  # noqa: E402
 from src.feature_builder import build_frame_feature  # noqa: E402
 from src.landmark_extractor import HandLandmarkExtractor  # noqa: E402
-from src.segmentation import segment_frames  # noqa: E402
+from src.segmentation import find_negative_spans, segment_frames  # noqa: E402
 
 CACHE_FILE = config.CACHE_DIR / f"dataset{config.MODEL_VARIANT}.npz"
 METADATA_FILE = config.CACHE_DIR / f"metadata{config.MODEL_VARIANT}.json"
@@ -61,6 +61,13 @@ def _iter_videos() -> list[tuple[str, Path]]:
     return videos
 
 
+def _subsample(items: list, count: int, rng: np.random.Generator) -> list:
+    if len(items) <= count:
+        return items
+    chosen = rng.choice(len(items), size=count, replace=False)
+    return [items[index] for index in chosen]
+
+
 def build_dataset() -> None:
     """Run the full extraction/segmentation pass and cache the result."""
     videos = _iter_videos()
@@ -68,12 +75,15 @@ def build_dataset() -> None:
         raise RuntimeError(f"No videos found under {config.DATASET_DIR}")
 
     word_to_index = {word: index for index, word in enumerate(config.WORDS)}
+    none_index = len(config.WORDS)
+    rng = np.random.default_rng(config.RANDOM_SEED)
 
     sequences: list[np.ndarray] = []
     labels: list[int] = []
     group_ids: list[int] = []
     signers: list[str] = []
     clip_names: list[str] = []
+    negative_candidates: list[tuple[np.ndarray, int, str]] = []
 
     with HandLandmarkExtractor() as extractor:
         for clip_index, (word, video_path) in enumerate(tqdm(videos, desc="Clips")):
@@ -81,19 +91,34 @@ def build_dataset() -> None:
             clip_names.append(f"{word}/{video_path.name}")
 
             frames = list(extractor.extract_from_video(video_path))
+            frame_features = [build_frame_feature(frame.hands) for frame in frames]
             segments = segment_frames(frames)
 
             for segment in segments:
-                span = frames[segment.start_index:segment.end_index + 1]
-                features = np.stack(
-                    [build_frame_feature(frame.hands) for frame in span])
-                sequence = resample_sequence(features, config.SEQUENCE_LENGTH)
+                span = frame_features[segment.start_index:segment.end_index + 1]
+                sequence = resample_sequence(np.stack(span), config.SEQUENCE_LENGTH)
 
                 sequences.append(sequence)
                 labels.append(word_to_index[word])
-                # clip id -> grouped split, no leakage
                 group_ids.append(clip_index)
                 signers.append(signer)
+
+            if config.INCLUDE_NONE_CLASS:
+                for start, end in _subsample(
+                    find_negative_spans(frames, segments), config.NEGATIVES_PER_CLIP, rng
+                ):
+                    span = frame_features[start:end + 1]
+                    sequence = resample_sequence(np.stack(span), config.SEQUENCE_LENGTH)
+                    negative_candidates.append((sequence, clip_index, signer))
+
+    if config.INCLUDE_NONE_CLASS:
+        for sequence, clip_index, signer in _subsample(
+            negative_candidates, config.NEGATIVE_SAMPLE_CAP, rng
+        ):
+            sequences.append(sequence)
+            labels.append(none_index)
+            group_ids.append(clip_index)
+            signers.append(signer)
 
     features_array = np.stack(sequences).astype(np.float32)
     labels_array = np.asarray(labels, dtype=np.int64)
@@ -111,7 +136,9 @@ def build_dataset() -> None:
     METADATA_FILE.write_text(
         json.dumps(
             {
-                "words": config.WORDS,
+                "classes": config.CLASS_NAMES,
+                "none_samples": int((labels_array == none_index).sum())
+                if config.INCLUDE_NONE_CLASS else 0,
                 "sequence_length": config.SEQUENCE_LENGTH,
                 "frame_feature_dim": config.FRAME_FEATURE_DIM,
                 "num_samples": int(len(labels_array)),
@@ -129,8 +156,8 @@ def _print_summary(
 ) -> None:
     print(f"\nCached {len(labels)} samples from {len(np.unique(groups))} clips "
           f"-> {CACHE_FILE}")
-    print("\nSamples per word:")
-    for index, word in enumerate(config.WORDS):
+    print("\nSamples per class:")
+    for index, word in enumerate(config.CLASS_NAMES):
         mask = labels == index
         per_signer = ", ".join(
             f"{signer}={int(((signers == signer) & mask).sum())}"

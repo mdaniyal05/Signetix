@@ -5,7 +5,8 @@ import {
   RECOGNITION_FPS,
   RECOGNITION_FRAME_WIDTH,
 } from "@/config/env";
-import { captureJpegBase64 } from "@/lib/frame-capture";
+import { drawDownscaledFrame } from "@/lib/frame-capture";
+import { detectFeature, getHandLandmarker } from "@/lib/landmarks";
 import {
   initialRecognitionState,
   parseServerMessage,
@@ -63,16 +64,31 @@ export function usePslRecognition({
     let reconnectTimer: number | null = null;
     let attempts = 0;
 
+    let landmarker: Awaited<ReturnType<typeof getHandLandmarker>> | null = null;
+    let lastTimestampMs = 0;
+    getHandLandmarker()
+      .then((instance) => {
+        if (!cleanedUp) landmarker = instance;
+      })
+      .catch(() => dispatch({ type: "connection", status: "error" }));
+
     const sendFrame = () => {
       const socket = socketRef.current;
       if (!socket || socket.readyState !== WebSocket.OPEN) return;
       if (socket.bufferedAmount > MAX_BUFFERED_BYTES) return;
+      if (!landmarker) return;
       const canvas = canvasRef.current;
       if (!canvas) return;
-      const data = captureJpegBase64(video, canvas, frameWidth);
-      if (!data) return;
+      if (!drawDownscaledFrame(video, canvas, frameWidth)) return;
+
+      let timestampMs = Math.round(performance.now());
+      if (timestampMs <= lastTimestampMs) timestampMs = lastTimestampMs + 1;
+      lastTimestampMs = timestampMs;
+
+      const { feature } = detectFeature(landmarker, canvas, timestampMs);
+      const data = feature.map((value) => Math.round(value * 1e6) / 1e6);
       socket.send(
-        JSON.stringify({ type: "frame", data, t: performance.now() / 1000 }),
+        JSON.stringify({ type: "features", data, t: timestampMs / 1000 }),
       );
     };
 

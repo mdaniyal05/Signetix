@@ -14,6 +14,7 @@ import tensorflow as tf
 sys.path.append(str(Path(__file__).resolve().parent.parent))
 
 import config  # noqa: E402
+from src.calibration import apply_temperature  # noqa: E402
 from src.dataset_builder import resample_sequence  # noqa: E402
 from src.feature_builder import build_frame_feature  # noqa: E402
 from src.landmark_extractor import HandLandmarkExtractor  # noqa: E402
@@ -25,6 +26,14 @@ def _last_true_index(flags: list[bool]) -> int | None:
             return index
 
     return None
+
+
+def _resolve_temperature(temperature: float | None) -> float:
+    if temperature is not None:
+        return temperature
+    if config.INFERENCE_APPLY_TEMPERATURE and config.TEMPERATURE_FILE.exists():
+        return float(json.loads(config.TEMPERATURE_FILE.read_text())["temperature"])
+    return 1.0
 
 
 @dataclass(frozen=True)
@@ -47,6 +56,7 @@ class StreamingSignRecognizer:
         confidence_threshold: float = config.INFERENCE_CONFIDENCE_THRESHOLD,
         model: tf.keras.Model | None = None,
         labels: list[str] | None = None,
+        temperature: float | None = None,
     ) -> None:
         # A server can pass a preloaded model/labels so connections share one model.
         self.model = model if model is not None else tf.keras.models.load_model(
@@ -54,8 +64,9 @@ class StreamingSignRecognizer:
         self.labels = labels if labels is not None else json.loads(
             Path(labels_path).read_text())
         self.confidence_threshold = confidence_threshold
+        self.temperature = _resolve_temperature(temperature)
 
-        self._extractor = HandLandmarkExtractor(running_mode="VIDEO")
+        self._extractor: HandLandmarkExtractor | None = None
 
         self._features: list[np.ndarray] = []
         self._timestamps: list[float] = []
@@ -65,6 +76,7 @@ class StreamingSignRecognizer:
         self._prev_hand_feature: np.ndarray | None = None
         self._has_moved: bool = False
         self._settle_started_at: float | None = None
+        self._peak_movement: float = 0.0
         # Across-sign dedupe (not cleared by _reset): the last word emitted and when.
         self._last_emitted_word: str | None = None
         self._last_emitted_ts: float = float("-inf")
@@ -76,33 +88,52 @@ class StreamingSignRecognizer:
         self.close()
 
     def close(self) -> None:
-        self._extractor.close()
+        if self._extractor is not None:
+            self._extractor.close()
 
     @property
     def is_signing(self) -> bool:
         return len(self._features) > 0
 
+    def _ensure_extractor(self) -> HandLandmarkExtractor:
+        if self._extractor is None:
+            self._extractor = HandLandmarkExtractor(running_mode="VIDEO")
+        return self._extractor
+
     def process_frame(
         self, frame_bgr: np.ndarray, timestamp_sec: float | None = None
     ) -> Prediction | None:
-        """Process one frame; return a Prediction when a sign finalizes, else None."""
         if timestamp_sec is None:
             timestamp_sec = time.monotonic()
 
-        detection = self._extractor.detect_frame(frame_bgr, timestamp_sec)
+        detection = self._ensure_extractor().detect_frame(frame_bgr, timestamp_sec)
         feature = build_frame_feature(detection.hands)
+        return self.process_feature(feature, timestamp_sec, has_hand=detection.has_hand)
 
-        if detection.has_hand:
+    def process_feature(
+        self,
+        feature: np.ndarray,
+        timestamp_sec: float | None = None,
+        has_hand: bool | None = None,
+    ) -> Prediction | None:
+        if timestamp_sec is None:
+            timestamp_sec = time.monotonic()
+        if has_hand is None:
+            presence_offset = config.PER_HAND_FEATURE_DIM * config.MAX_NUM_HANDS
+            has_hand = bool(
+                feature[presence_offset] > 0.5 or feature[presence_offset + 1] > 0.5)
+
+        if has_hand:
             movement = self._movement(feature, self._prev_hand_feature)
+            if movement < 1.0:
+                self._peak_movement = max(self._peak_movement, movement)
             self._append(feature, timestamp_sec, has_hand=True)
             self._rest_started_at = None
             self._prev_hand_feature = feature
 
-            # Cut a no-rest (continuous) span at max length.
             if self._span_duration() >= config.MAX_SIGN_DURATION_SEC:
                 return self._finalize()
 
-            # Finalize once the sign has moved and then settled (gone still).
             if config.INFERENCE_SETTLE_ENABLE:
                 if movement >= config.INFERENCE_MOVING_THRESHOLD:
                     self._has_moved = True
@@ -117,7 +148,7 @@ class StreamingSignRecognizer:
             return None
 
         if not self.is_signing:
-            return None  # idle between signs
+            return None
 
         if self._rest_started_at is None:
             self._rest_started_at = timestamp_sec
@@ -148,6 +179,7 @@ class StreamingSignRecognizer:
         self._prev_hand_feature = None
         self._has_moved = False
         self._settle_started_at = None
+        self._peak_movement = 0.0
 
     @staticmethod
     def _movement(feature: np.ndarray, prev_feature: np.ndarray | None) -> float:
@@ -169,8 +201,8 @@ class StreamingSignRecognizer:
 
     def _classify(
         self, features: list[np.ndarray], timestamps: list[float], hand_flags: list[bool]
-    ) -> tuple[int, float, float, int] | None:
-        """Quality-gate + classify a span. Returns (index, confidence, duration, frames)."""
+    ) -> tuple[int, float, float, float, int] | None:
+        """Quality-gate + classify a span. Returns (index, confidence, margin, duration, frames)."""
         last_hand = _last_true_index(hand_flags)
         if last_hand is None:
             return None
@@ -190,12 +222,15 @@ class StreamingSignRecognizer:
 
         sequence = resample_sequence(np.stack(features), config.SEQUENCE_LENGTH)
         probabilities = self.model.predict(sequence[None, ...], verbose=0)[0]
+        probabilities = apply_temperature(probabilities, self.temperature)
         best_index = int(np.argmax(probabilities))
+        sorted_probs = np.sort(probabilities)[::-1]
+        margin = float(sorted_probs[0] - sorted_probs[1])
 
         if config.INFERENCE_DEBUG_LOG:
             self._log_prediction(probabilities, duration, num_frames)
 
-        return best_index, float(probabilities[best_index]), duration, num_frames
+        return best_index, float(probabilities[best_index]), margin, duration, num_frames
 
     def _log_prediction(
         self, probabilities: np.ndarray, duration: float, num_frames: int
@@ -209,24 +244,41 @@ class StreamingSignRecognizer:
         features = self._features
         timestamps = self._timestamps
         hand_flags = self._hand_flags
+        peak_movement = self._peak_movement
         self._reset()
+
+        if peak_movement < config.INFERENCE_MIN_PEAK_MOVEMENT:
+            if config.INFERENCE_DEBUG_LOG:
+                print(f"[psl] dropped: low motion (peak {peak_movement:.3f})")
+            return None
 
         result = self._classify(features, timestamps, hand_flags)
         if result is None:
             return None
-        best_index, confidence, duration, num_frames = result
+        best_index, confidence, margin, duration, num_frames = result
         word = self.labels[best_index]
 
-        # Global floor, raised per-class for junk-prone classes (e.g. "yes").
+        if word == config.NONE_LABEL:
+            if config.INFERENCE_DEBUG_LOG:
+                print(f"[psl] dropped: none (conf {confidence:.2f})")
+            return None
+
         floor = max(
             self.confidence_threshold,
             config.INFERENCE_CLASS_THRESHOLDS.get(word, 0.0),
         )
         if confidence < floor:
+            if config.INFERENCE_DEBUG_LOG:
+                print(f"[psl] dropped: {word} conf {confidence:.2f} < floor {floor:.2f}")
+            return None
+
+        if margin < config.INFERENCE_MARGIN_THRESHOLD:
+            if config.INFERENCE_DEBUG_LOG:
+                print(
+                    f"[psl] dropped: {word} margin {margin:.2f} < {config.INFERENCE_MARGIN_THRESHOLD:.2f}")
             return None
 
         finalized_at = timestamps[-1]
-        # Drop a back-to-back repeat of the same word (a split compound sign).
         if (word == self._last_emitted_word
                 and finalized_at - self._last_emitted_ts < config.INFERENCE_DUP_SUPPRESS_SEC):
             self._last_emitted_ts = finalized_at

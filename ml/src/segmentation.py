@@ -55,6 +55,27 @@ def segment_frames(
     ]
 
 
+def find_negative_spans(
+    frames: list[FrameDetections],
+    segments: list[Segment],
+    edge_frames: int = config.NEGATIVE_EDGE_FRAMES,
+    min_frames: int = config.NEGATIVE_MIN_FRAMES,
+    max_frames: int = config.NEGATIVE_MAX_FRAMES,
+) -> list[tuple[int, int]]:
+    if len(segments) < 2:
+        return []
+
+    ordered = sorted(segments, key=lambda segment: segment.start_index)
+    spans: list[tuple[int, int]] = []
+    for left, right in zip(ordered, ordered[1:]):
+        start = max(left.start_index, left.end_index - edge_frames + 1)
+        end = min(right.end_index, right.start_index + edge_frames - 1)
+        length = end - start + 1
+        if min_frames <= length <= max_frames:
+            spans.append((start, end))
+    return spans
+
+
 def _find_active_spans(
     active: list[bool], times: list[float], rest_min_duration: float
 ) -> list[tuple[int, int]]:

@@ -13,12 +13,13 @@ MODELS_DIR: Path = PROJECT_DIR / "models"
 LOGS_DIR: Path = PROJECT_DIR / "logs"
 HAND_LANDMARKER_TASK: Path = PROJECT_DIR / "hand_landmarker.task"
 
-# "_v2" = 20-word model (default); "" = v1 10-word rollback.
-MODEL_VARIANT: str = os.environ.get("PSL_MODEL_VARIANT", "_v2")
+# "_v3" = 20-word + none-class model (default); "_v2" = 20-word rollback; "" = v1 10-word.
+MODEL_VARIANT: str = os.environ.get("PSL_MODEL_VARIANT", "_v3")
 
 MODEL_FILE: Path = MODELS_DIR / f"psl_model{MODEL_VARIANT}.keras"
 LABELS_FILE: Path = MODELS_DIR / f"labels{MODEL_VARIANT}.json"
 NORMALIZATION_FILE: Path = MODELS_DIR / f"normalization{MODEL_VARIANT}.json"
+TEMPERATURE_FILE: Path = MODELS_DIR / f"temperature{MODEL_VARIANT}.json"
 
 # Vocabulary; must match the dataset sub-folder names. First 10 = v1, next 10 added for v2.
 WORDS: list[str] = [
@@ -43,6 +44,10 @@ WORDS: list[str] = [
     "see_you_later",
     "what",
 ]
+
+NONE_LABEL: str = "__none__"
+INCLUDE_NONE_CLASS: bool = MODEL_VARIANT == "_v3"
+CLASS_NAMES: list[str] = [*WORDS, NONE_LABEL] if INCLUDE_NONE_CLASS else list(WORDS)
 
 SIGNER_ALIASES: dict[str, tuple[str, ...]] = {
     "malaika": ("malaika",),
@@ -82,6 +87,13 @@ MIN_SIGN_DURATION_SEC: float = 0.4
 MAX_SIGN_DURATION_SEC: float = 5.0
 MIN_HANDS_FRACTION: float = 0.3
 
+# None-class mining from the between-sign (transition + rest) regions of each clip.
+NEGATIVE_EDGE_FRAMES: int = 4
+NEGATIVE_MIN_FRAMES: int = 6
+NEGATIVE_MAX_FRAMES: int = 45
+NEGATIVES_PER_CLIP: int = 1
+NEGATIVE_SAMPLE_CAP: int = 150
+
 # Training
 RANDOM_SEED: int = 42
 VAL_FRACTION: float = 0.15
@@ -96,7 +108,10 @@ MIN_PER_WORD_ACCURACY: float = 0.60
 
 # Real-time inference knobs.
 INFERENCE_CONFIDENCE_THRESHOLD: float = 0.65
-INFERENCE_CLASS_THRESHOLDS: dict[str, float] = {"yes": 0.95}
+INFERENCE_CLASS_THRESHOLDS: dict[str, float] = {}
+INFERENCE_MARGIN_THRESHOLD: float = 0.20
+INFERENCE_MIN_PEAK_MOVEMENT: float = 0.02
+INFERENCE_APPLY_TEMPERATURE: bool = os.environ.get("PSL_APPLY_TEMPERATURE", "1") != "0"
 INFERENCE_REST_MIN_DURATION_SEC: float = 0.5
 INFERENCE_MIN_SIGN_FRAMES: int = 4
 INFERENCE_MIN_SIGN_DURATION_SEC: float = 0.4

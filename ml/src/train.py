@@ -14,6 +14,7 @@ sys.path.append(str(Path(__file__).resolve().parent.parent))
 
 import config  # noqa: E402
 from src.augmentation import augment_sequence  # noqa: E402
+from src.calibration import fit_temperature  # noqa: E402
 from src.dataset_builder import load_dataset  # noqa: E402
 from src.model import build_model  # noqa: E402
 
@@ -103,7 +104,7 @@ def train(architecture: str = "lstm") -> None:
 
     data = load_dataset()
     features, labels, groups = data["features"], data["labels"], data["groups"]
-    num_classes = len(config.WORDS)
+    num_classes = len(config.CLASS_NAMES)
 
     print(f"Loaded {len(features)} samples, shape {features.shape}, "
           f"{len(np.unique(groups))} clips.")
@@ -163,6 +164,13 @@ def train(architecture: str = "lstm") -> None:
 
     _save_artifacts(model, split, x_train)
 
+    saved_model = tf.keras.models.load_model(config.MODEL_FILE)
+    val_probabilities = saved_model.predict(x_val, verbose=0)
+    temperature = fit_temperature(val_probabilities, y_val)
+    config.TEMPERATURE_FILE.write_text(
+        json.dumps({"temperature": temperature}, indent=2))
+    print(f"Saved temperature {temperature:.3f} -> {config.TEMPERATURE_FILE}")
+
     test_loss, test_accuracy = model.evaluate(
         tf.data.Dataset.from_tensor_slices(
             (x_test, y_test)).batch(config.BATCH_SIZE),
@@ -175,7 +183,7 @@ def train(architecture: str = "lstm") -> None:
 
 
 def _save_artifacts(model: tf.keras.Model, split: dict, x_train: np.ndarray) -> None:
-    config.LABELS_FILE.write_text(json.dumps(config.WORDS, indent=2))
+    config.LABELS_FILE.write_text(json.dumps(config.CLASS_NAMES, indent=2))
 
     flat = x_train.reshape(-1, x_train.shape[-1])
 
