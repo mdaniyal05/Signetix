@@ -171,8 +171,7 @@ export function CallView({ meetingId, onLeave }: CallViewProps) {
     return mine ?? theirs;
   }, [recognition.latest, shared.remoteLatest]);
 
-  // Speak only others' signs (avoids the mic echoing your device's own speech).
-  useSignSpeech(shared.remoteLatest, speechOn && recognitionOn, language);
+  useSignSpeech(caption?.entry ?? null, speechOn && recognitionOn, language);
 
   if (joinError) {
     return (
