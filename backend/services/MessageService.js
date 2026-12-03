@@ -50,7 +50,7 @@ class MessageService extends AbstractService {
     return await this.schemaModel
       .findOne(filterConditions)
       .sort({ createdAt: -1 })
-      .lean(); //lean for faster execution, returns plain javascript object without conversion (doesn't return mongoose document)
+      .lean();
   }
 
   async getDocumentsByCustomFiltersAndSortByCreatedAt(filterConditions) {

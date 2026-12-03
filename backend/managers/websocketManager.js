@@ -3,10 +3,11 @@ const MeetingSocket = require("../webSockets/meetingSocket.js");
 const MessageSocket = require("../webSockets/messageSocket.js");
 const LoggerFactory = require("../factories/loggerFactory.js");
 const Socket = require("../webSockets/socket.js");
+const ManagerFactory = require("../factories/managerFactory.js");
+const ServiceFactory = require("../factories/serviceFactory.js");
 
 class WebSocketManager {
   constructor(server) {
-    // Match the REST allowlist (CORS_ALLOWED_ORIGINS); "*" only when none is set.
     const allowedOrigins = (process.env.CORS_ALLOWED_ORIGINS ?? "")
       .split(",")
       .map((origin) => origin.trim())
@@ -21,11 +22,57 @@ class WebSocketManager {
     this.meetingParticipantMap = new Map();
     this.onlineUsers = new Set(); // phone numbers currently connected
 
+    this.signetixSocketIo.use((socket, next) =>
+      this.authenticateHandshake(socket, next)
+    );
+
     this.setupSocketEvents(
       this.userSocketMap,
       this.callSocketMap,
       this.meetingParticipantMap
     );
+  }
+
+  async authenticateHandshake(socket, next) {
+    try {
+      const token = this.#extractHandshakeToken(socket);
+      if (token == null) {
+        return next(new Error("UNAUTHORIZED"));
+      }
+
+      const verification =
+        await ManagerFactory.getJwtManager().verifyAccessToken(token);
+
+      const userId = verification?.data?.userId;
+      if (verification?.exception || userId == null) {
+        return next(new Error("UNAUTHORIZED"));
+      }
+
+      const user = await ServiceFactory.getUserService.getDocumentById(userId);
+      if (user == null) {
+        return next(new Error("UNAUTHORIZED"));
+      }
+
+      socket.data.userId = userId.toString();
+      socket.data.authPhoneNumber = user.phoneNumber;
+
+      return next();
+    } catch (exception) {
+      LoggerFactory.getApplicationLogger.error(
+        `Socket handshake auth failed: ${exception.message}`
+      );
+      return next(new Error("UNAUTHORIZED"));
+    }
+  }
+
+  #extractHandshakeToken(socket) {
+    const authToken = socket.handshake?.auth?.token;
+    if (authToken) return authToken.replace(/^Bearer\s+/i, "");
+
+    const header = socket.handshake?.headers?.authorization;
+    if (header) return header.replace(/^Bearer\s+/i, "");
+
+    return null;
   }
 
   setupSocketEvents(userSocketMap, callSocketMap, meetingParticipantMap) {
@@ -51,10 +98,9 @@ class WebSocketManager {
     });
   }
 
-  // Online/offline presence: broadcast on register/disconnect, send the current list on join.
   presenceEvents(socket) {
-    socket.on("socket-registration", (data) => {
-      const phoneNumber = data?.userPhoneNumber;
+    socket.on("socket-registration", () => {
+      const phoneNumber = socket.data?.authPhoneNumber;
       if (phoneNumber == null) return;
 
       socket.data.userPhoneNumber = phoneNumber;

@@ -1,5 +1,6 @@
 const ServiceFactory = require("../factories/serviceFactory.js");
 const ExceptionHelper = require("../exception/ExceptionHelper.js");
+const AuthorizationHelper = require("../exception/AuthorizationHelper.js");
 const SignetixException = require("../exception/SignetixException.js");
 const LoggerFactory = require("../factories/loggerFactory.js");
 const UpdateSettingsDto = require("../dtos/UpdateSettingsDto.js");
@@ -40,6 +41,14 @@ class SettingsController {
         settingsId,
         mongooseSession
       );
+
+      const ownershipCheck = AuthorizationHelper.enforceOwnership(
+        request,
+        settings?.userId,
+        response,
+        "You can only view your own settings."
+      );
+      if (ownershipCheck) return ownershipCheck;
 
       response.json(await this.#updateEnumValue(settings));
     } catch (exception) {
@@ -93,8 +102,14 @@ class SettingsController {
 
       if (userObjectValidation) return userObjectValidation;
 
-      //since we are using find in the service, it always returns a moongose query which resolves into an array of mongoose documents, so never null!!
-      //and we can safely use populate on it
+      const ownershipCheck = AuthorizationHelper.enforceOwnership(
+        request,
+        userObject._id,
+        response,
+        "You can only view your own settings."
+      );
+      if (ownershipCheck) return ownershipCheck;
+
       const settingsQuery =
         ServiceFactory.getSettingsService.getDocumentsByCustomFiltersQuery(
           { userId: userObject._id.toString() },
@@ -136,7 +151,6 @@ class SettingsController {
     response.json(defaultAccessibilitySettings.data);
   };
 
-  //continue working on this
   updateAccessibilitySettings = async (request, response) => {
     var mongooseSession = null;
 
@@ -169,6 +183,14 @@ class SettingsController {
       );
 
       if (userObjectValidation) return userObjectValidation;
+
+      const ownershipCheck = AuthorizationHelper.enforceOwnership(
+        request,
+        userObject._id,
+        response,
+        "You can only update your own settings."
+      );
+      if (ownershipCheck) return ownershipCheck;
 
       const updateSettingsDto = new UpdateSettingsDto(
         userObject._id.toString(),
@@ -299,8 +321,6 @@ class SettingsController {
   }
 
   async #updateEnumValue(data) {
-    // Settings store the enum string ("English"/"Urdu"). Only normalize a legacy
-    // numeric code (0/1) back to the string; leave the string value untouched.
     const key = ControllerConstants.PSL_TRANSLATION_LANGUAGE_KEY;
     if (typeof data[key] === "number") {
       data[key] =

@@ -1,6 +1,7 @@
 const mongoose = require("mongoose");
 const ServiceFactory = require("../factories/serviceFactory.js");
 const ExceptionHelper = require("../exception/ExceptionHelper.js");
+const AuthorizationHelper = require("../exception/AuthorizationHelper.js");
 const TimeUtils = require("../utilities/timeUtils.js");
 const CommonUtils = require("../utilities/commonUtils.js");
 const ControllerConstants = require("../constants/controllerConstants.js");
@@ -12,8 +13,6 @@ const NotificationController = require("./NotificationController.js");
 class MessageController {
   constructor() {}
 
-  //creates a message entry in the database, with To and From + content and chat id - if a chat doesn't exist before sending a message, initialize an empty chat
-  //refactor postMessage so it can be used by the event listeners as well
   postMessage = async (request, response) => {
     try {
       //request validations
@@ -36,7 +35,6 @@ class MessageController {
       if (targetUserPhoneNumbersValidation)
         return targetUserPhoneNumbersValidation;
 
-      // A message needs text or an attachment (mediaUrl), not necessarily both.
       if (!request.body.message && !request.body.mediaUrl) {
         const messageValidation = await ExceptionHelper.validate(
           null,
@@ -62,6 +60,14 @@ class MessageController {
 
       if (mainUserObjectValidation) return mainUserObjectValidation;
 
+      const ownershipCheck = AuthorizationHelper.enforceOwnership(
+        request,
+        mainUser._id,
+        response,
+        "You can only send messages as yourself."
+      );
+      if (ownershipCheck) return ownershipCheck;
+
       const targetUsers =
         await ServiceFactory.getUserService.getDocumentsByCustomFilters({
           phoneNumber: { $in: request.body.targetUserPhoneNumbers },
@@ -81,7 +87,6 @@ class MessageController {
       const targetUserIds = targetUsers.map((user) => user._id.toString());
       const mainUserId = mainUser._id.toString();
 
-      // Block guard: no messaging in either direction once either side has blocked.
       const senderBlocked = (mainUser.blockedUsers ?? []).map((id) =>
         id.toString()
       );
@@ -99,8 +104,6 @@ class MessageController {
       let chatId;
 
       if (request.body.chatId) {
-        // Client has a chat open: send into exactly that thread (keeps both sides
-        // in one conversation and prevents creating a parallel chat).
         const openChat = await ServiceFactory.getChatService.getDocumentById(
           request.body.chatId
         );
@@ -122,8 +125,6 @@ class MessageController {
         chatId = openChat._id.toString();
         await ServiceFactory.getChatService.updateChatActivity(chatId);
       } else {
-        // No open chat: reuse the existing one for this member set (any direction),
-        // else create it once.
         const existingChat =
           await ServiceFactory.getChatService.findChatByMemberIds([
             mainUserId,
@@ -214,7 +215,6 @@ class MessageController {
     }
   };
 
-  //feature for deleting a message (within a timespan of 1 minute)
   deleteMessage = async (request, response) => {
     try {
       //request validations
@@ -251,8 +251,14 @@ class MessageController {
 
       if (senderUserObjectValidation) return senderUserObjectValidation;
 
-      //why are we querying on phoneNumber and messageID - we dont want another use to tap on the message and try to delete that since that message isn't own by them
-      //only the one who sent it can delete it within 5 minutes timespan
+      const deleteOwnershipCheck = AuthorizationHelper.enforceOwnership(
+        request,
+        senderPhoneNumberUserObject._id,
+        response,
+        "You can only delete your own messages."
+      );
+      if (deleteOwnershipCheck) return deleteOwnershipCheck;
+
       const messageToDelete =
         await ServiceFactory.getMessageService.getDocumentByCustomFilters({
           _id: request.body.messageId,
@@ -377,7 +383,6 @@ class MessageController {
 
       if (newContentValidation) return newContentValidation;
 
-      //database validations - get user by phone number
       const sender =
         await ServiceFactory.getUserService.getDocumentByCustomFilters({
           phoneNumber: request.body.senderPhoneNumber,
@@ -392,7 +397,14 @@ class MessageController {
 
       if (senderUserObjectValidation) return senderUserObjectValidation;
 
-      // Get message by ID and sender ID (to ensure ownership)
+      const editOwnershipCheck = AuthorizationHelper.enforceOwnership(
+        request,
+        sender._id,
+        response,
+        "You can only edit your own messages."
+      );
+      if (editOwnershipCheck) return editOwnershipCheck;
+
       const messageToEdit =
         await ServiceFactory.getMessageService.getDocumentByCustomFilters({
           _id: new mongoose.Types.ObjectId(request.body.messageId),
@@ -414,10 +426,6 @@ class MessageController {
           message: "Cannot edit a deleted message",
         });
       }
-
-      // Note: We're removing the time check for editing
-      // to make testing easier - in a production environment
-      // you would want to keep this check
 
       // Edit the message
       const updatedMessage = await ServiceFactory.getMessageService.editMessage(
@@ -482,6 +490,14 @@ class MessageController {
 
       if (senderUserValidation) return senderUserValidation;
 
+      const forwardOwnershipCheck = AuthorizationHelper.enforceOwnership(
+        request,
+        sender._id,
+        response,
+        "You can only forward messages as yourself."
+      );
+      if (forwardOwnershipCheck) return forwardOwnershipCheck;
+
       // Get message to forward by ID
       const messageToForward =
         await ServiceFactory.getMessageService.getDocumentById(
@@ -520,35 +536,43 @@ class MessageController {
       const targetUserIds = targetUsers.map((user) => user._id.toString());
       const senderId = sender._id.toString();
 
-      // Find or create chat with target users
-      let chat = await ServiceFactory.getChatService.getDocumentByCustomFilters(
-        {
-          mainUserId: senderId,
-          participants: {
-            $all: targetUserIds,
-            $size: targetUserIds.length,
-          },
-        }
+      const senderBlocked = (sender.blockedUsers ?? []).map((id) =>
+        id.toString()
       );
+      const blockedPair =
+        targetUserIds.some((id) => senderBlocked.includes(id)) ||
+        targetUsers.some((user) =>
+          (user.blockedUsers ?? []).some((id) => id.toString() === senderId)
+        );
+      if (blockedPair) {
+        return response
+          .status(403)
+          .json({ error: "Messaging is unavailable with a blocked user." });
+      }
+
+      const existingChat =
+        await ServiceFactory.getChatService.findChatByMemberIds([
+          senderId,
+          ...targetUserIds,
+        ]);
 
       let chatId;
 
-      if (!chat || chat.length === 0) {
-        // Create new chat
+      if (existingChat) {
+        chatId = existingChat._id.toString();
+        await ServiceFactory.getChatService.updateChatActivity(chatId);
+      } else {
         const newChat = await ServiceFactory.getChatService.saveDocument({
           mainUserId: senderId,
           participants: targetUserIds,
           lastActivity: new Date(),
         });
 
-        chatId = newChat[0]._id.toString();
-      } else {
-        chatId = chat._id.toString();
-        // Update chat's lastActivity
-        await ServiceFactory.getChatService.updateChatActivity(chatId);
+        chatId = Array.isArray(newChat)
+          ? newChat[0]._id.toString()
+          : newChat._id.toString();
       }
 
-      // Forward the message
       const forwardedMessage =
         await ServiceFactory.getMessageService.saveDocument({
           senderId: senderId,
@@ -556,13 +580,24 @@ class MessageController {
           chatId: chatId,
           content: messageToForward.content,
           mediaId: messageToForward.mediaId,
-          // Don't copy the replyToId - a forwarded message is not a reply
+          mediaUrl: messageToForward.mediaUrl,
+          mediaType: messageToForward.mediaType,
         });
+
+      const savedForward = Array.isArray(forwardedMessage)
+        ? forwardedMessage[0]
+        : forwardedMessage;
+
+      NotificationController.sendToUserIds(targetUserIds, {
+        title: sender.name,
+        body: savedForward.content || "Forwarded an attachment",
+        chatId,
+      });
 
       return response.json({
         success: true,
         message: "Message forwarded successfully",
-        forwardedMessage,
+        forwardedMessage: savedForward,
         chatId,
       });
     } catch (exception) {
@@ -636,6 +671,14 @@ class MessageController {
         });
       }
 
+      const pinOwnershipCheck = AuthorizationHelper.enforceOwnership(
+        request,
+        user._id,
+        response,
+        "You can only pin messages as yourself."
+      );
+      if (pinOwnershipCheck) return pinOwnershipCheck;
+
       // Get the chat
       const chat = await ServiceFactory.getChatService.getDocumentById(
         message.chatId
@@ -647,7 +690,6 @@ class MessageController {
         });
       }
 
-      // Check if user is part of this chat - comparing ObjectIds as strings
       const isUserPartOfChat =
         chat.mainUserId.toString() === user._id.toString() ||
         chat.participants.some((p) => p.toString() === user._id.toString());
@@ -657,9 +699,6 @@ class MessageController {
           error: "User is not part of this chat",
         });
       }
-
-      // Skip deleted chat check for testing purposes
-      // In production, you would want to keep this check
 
       // Update pin status
       await ServiceFactory.getMessageService.pinMessage(
@@ -746,7 +785,14 @@ class MessageController {
         });
       }
 
-      // Check if user is a receiver of this message - comparing ObjectIds as strings
+      const readOwnershipCheck = AuthorizationHelper.enforceOwnership(
+        request,
+        user._id,
+        response,
+        "You can only change read status as yourself."
+      );
+      if (readOwnershipCheck) return readOwnershipCheck;
+
       const isUserReceiver = message.receiverIds.some(
         (id) => id.toString() === user._id.toString()
       );
@@ -789,8 +835,6 @@ class MessageController {
 
       if (userPhoneNumberValidation) return userPhoneNumberValidation;
 
-      // If chatId is provided, get unread count for specific chat
-      // Otherwise, get counts for all chats
       const chatIdProvided = request.params.chatId !== undefined;
 
       // Get user
@@ -807,6 +851,14 @@ class MessageController {
       );
 
       if (userValidation) return userValidation;
+
+      const unreadOwnershipCheck = AuthorizationHelper.enforceOwnership(
+        request,
+        user._id,
+        response,
+        "You can only read your own unread counts."
+      );
+      if (unreadOwnershipCheck) return unreadOwnershipCheck;
 
       // Get unread count
       if (chatIdProvided) {
@@ -912,8 +964,6 @@ class MessageController {
     chatId,
     replyToId = null
   ) {
-    //in the case of building chat history, we shouldn't let the application crash
-    //websockets are realtime, and throwing exceptions can lead to bad user experience.
     try {
       const mainUser =
         await ServiceFactory.getUserService.getDocumentByCustomFilters({

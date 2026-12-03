@@ -46,7 +46,8 @@ interface RequestOptions {
 
 let refreshPromise: Promise<boolean> | null = null;
 
-async function refreshAccessToken(): Promise<boolean> {
+/** Refresh the access token once (single-flight); shared by REST retries and the socket. */
+export async function refreshAccessToken(): Promise<boolean> {
   const session = getSession();
   if (!session?.refreshToken) return false;
 

@@ -5,6 +5,7 @@ const EventConstants = require("../constants/eventConstants.js");
 const MeetingSocketConstants = require("./constants/meetingSocketConstants.js");
 const MeetingSocketUtils = require("./utils/meetingSocketUtils.js");
 const TimeUtils = require("../utilities/timeUtils.js");
+const { isActingPhoneAuthorized } = require("./utils/socketIdentity.js");
 
 class MeetingSocket {
   constructor(socket, userSocketMap, callSocketMap, meetingParticipantMap) {
@@ -32,12 +33,14 @@ class MeetingSocket {
 
   meetingIdEvent(socket, userSocketMap, callSocketMap, meetingParticipantMap) {
     socket.on("meeting-id", (data) => {
+      if (!isActingPhoneAuthorized(socket, data?.userPhoneNumber)) return;
+
       const callDto = new CallDto(
         data?.userPhoneNumber,
         data?.targetPhoneNumbers,
         data?.meetingId,
         data?.isVoiceCall,
-        data.isOnCall ?? true, //defaulting to not break the frontend during testing phase for others
+        data.isOnCall ?? true,
         data?.callinitiator
       );
 
@@ -135,12 +138,14 @@ class MeetingSocket {
     meetingParticipantMap
   ) {
     socket.on("meeting-id-decline", (data) => {
+      if (!isActingPhoneAuthorized(socket, data?.userPhoneNumber)) return;
+
       const callDto = new CallDto(
         data?.userPhoneNumber,
         data?.targetPhoneNumbers,
         data?.meetingId,
         data?.isVoiceCall,
-        data.isOnCall ?? false, //defaulting to not break the frontend during testing phase for others
+        data.isOnCall ?? false,
         data?.callinitiator
       );
 
@@ -238,12 +243,14 @@ class MeetingSocket {
     meetingParticipantMap
   ) {
     socket.on("meeting-accepted", (data) => {
+      if (!isActingPhoneAuthorized(socket, data?.userPhoneNumber)) return;
+
       const callDto = new CallDto(
         data?.userPhoneNumber,
         data?.targetPhoneNumbers,
         data?.meetingId,
         data?.isVoiceCall,
-        data.isOnCall ?? true, //defaulting to not break the frontend during testing phase for others
+        data.isOnCall ?? true,
         data?.callinitiator
       );
 

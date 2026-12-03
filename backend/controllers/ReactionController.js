@@ -45,7 +45,6 @@ class ReactionController {
     }
   };
 
-  //Toggle a reaction: same type removes it, a different type replaces it, none adds it.
   toggleReaction = async (request, response) => {
     try {
       const userPhoneNumberValidation = await ExceptionHelper.validate(

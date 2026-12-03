@@ -13,6 +13,12 @@ describe("signLabel", () => {
     expect(signLabel("hello", "Urdu")).toBe("سلام");
   });
 
+  it("translates the v2 phrases to Urdu (no English leak in Urdu mode)", () => {
+    expect(signLabel("see_you_later", "Urdu")).toBe("پھر ملیں گے");
+    expect(signLabel("have_you_eaten", "Urdu")).toBe("کیا آپ نے کھانا کھایا؟");
+    expect(signLabel("what", "Urdu")).not.toBe("what");
+  });
+
   it("falls back to the English label for unknown words in Urdu", () => {
     expect(signLabel("some_new_sign", "Urdu")).toBe("some new sign");
   });

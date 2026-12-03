@@ -8,8 +8,6 @@ class EventDispatcher {
     EventDispatcher.listeners[event].push(listener);
   }
 
-  //made it async + promise.all ensures they run concurrently.
-  //added the functionality to return the result
   static async dispatchEvent(event, data) {
     var dispatchResults = [];
 

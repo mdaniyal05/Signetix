@@ -80,18 +80,10 @@ async function setupSystem() {
     EventFactory.setCallLogEvent = new CallLogEvent();
     EventFactory.setChatEvet = new ChatEvent();
 
-    //setup Amazon S3 Manager
-    //dont await, let it run on a separate thread
-    //as it wont be needed immediately
-    // await ManagerFactory.getAwsS3Manager().initiateS3Connection();
-
-    //Twilio OTP/Verify
-    // await setupTwilio();
-
     //Jwt Manager
     await setupJwtManager();
 
-    //Media (Cloudinary) + email OTP (Resend) + web-push providers — self-configure from env.
+    //Media Cloudinary + Email OTP Resend
     ManagerFactory.getCloudinaryManager();
     ManagerFactory.getResendManager();
     ManagerFactory.getNotificationPushManager();
@@ -106,25 +98,24 @@ function setupRoutes() {
   try {
     const SignetixApp = express();
 
-    // Production hardening: don't advertise Express, trust the platform proxy (Render).
     SignetixApp.disable("x-powered-by");
     SignetixApp.set("trust proxy", 1);
 
-    // Security headers (HSTS, no-sniff, frame denial, etc.).
+    // Security headers
     SignetixApp.use(helmet());
 
-    // CORS for REST: allowlist via CORS_ALLOWED_ORIGINS (comma-separated); if unset,
-    // reflect the request origin (dev convenience).
+    // CORS for REST
     SignetixApp.use(cors(buildCorsOptions()));
 
     SignetixApp.use(express.json({ limit: "1mb" }));
     SignetixApp.use(express.urlencoded({ extended: true, limit: "1mb" }));
 
-    // Strip NoSQL-injection operators ($ / .) from request input before it hits Mongoose.
+    // Strip NoSQL-injection operators
     SignetixApp.use(sanitizeRequest);
 
-    // Rate limiting: lenient global cap (skips the health-check root), stricter on
-    // auth + OTP (brute-force / abuse).
+    SignetixApp.use(redactServerErrorsInProduction);
+
+    // Rate limiting
     SignetixApp.use(buildRateLimiter(15 * 60 * 1000, 600, true));
     const authLimiter = buildRateLimiter(15 * 60 * 1000, 30);
     const otpLimiter = buildRateLimiter(15 * 60 * 1000, 10);
@@ -141,7 +132,6 @@ function setupRoutes() {
       await authMiddleWare.authenticate(request, response, next);
     });
 
-    // SignetixApp.use("/", homeRoutes);
     SignetixApp.use("/users", userRoutes);
     SignetixApp.use("/contacts", contactRoutes);
     SignetixApp.use("/chats", chatRoutes);
@@ -158,6 +148,12 @@ function setupRoutes() {
     SignetixApp.use("/reactions", reactionRoutes);
     SignetixApp.use("/reports", reportRoutes);
     SignetixApp.use("/notifications", notificationRoutes);
+
+    SignetixApp.use((request, response) => {
+      response.status(404).json({ error: "Not found" });
+    });
+
+    SignetixApp.use(handleUncaughtError);
 
     return SignetixApp;
   } catch (exception) {
@@ -203,7 +199,7 @@ function getApplicationLogger() {
   return LoggerFactory.getApplicationLogger;
 }
 
-// Rate limiter factory (per-IP; trust-proxy is set so req.ip is the real client).
+// Rate limiter factory
 function buildRateLimiter(windowMs, max, skipHealthCheck = false) {
   return rateLimit({
     windowMs,
@@ -218,8 +214,40 @@ function buildRateLimiter(windowMs, max, skipHealthCheck = false) {
   });
 }
 
-// Defensive NoSQL-injection guard: drop any Mongo operator keys ($… or with a dot)
-// from mutable request input so a body like { phoneNumber: { $gt: "" } } can't match.
+function redactServerErrorsInProduction(request, response, next) {
+  if (process.env.NODE_ENV !== "production") return next();
+
+  const originalJson = response.json.bind(response);
+  response.json = (body) => {
+    if (response.statusCode >= 500) {
+      return originalJson({
+        error: "Internal server error",
+        code: "INTERNAL_ERROR",
+      });
+    }
+    return originalJson(body);
+  };
+
+  next();
+}
+
+// Express error handling middleware
+function handleUncaughtError(error, request, response, next) {
+  LoggerFactory.getApplicationLogger.error(
+    `Unhandled error on ${request.method} ${request.path}: ${error?.message}`
+  );
+  LoggerFactory.getApplicationLogger.error(`Stack trace: ${error?.stack}`);
+
+  if (response.headersSent) return next(error);
+
+  const isProduction = process.env.NODE_ENV === "production";
+  response.status(500).json({
+    error: isProduction ? "Internal server error" : error?.message,
+    code: "INTERNAL_ERROR",
+  });
+}
+
+// Defensive NoSQL-injection guard
 function sanitizeRequest(request, response, next) {
   stripOperators(request.body);
   stripOperators(request.params);
@@ -237,9 +265,7 @@ function stripOperators(value) {
   }
 }
 
-// REST CORS options: explicit allowlist always honoured. When unset, reflect the
-// origin in dev (convenience) but BLOCK cross-origin in production (reflecting any
-// origin with credentials is unsafe) — set CORS_ALLOWED_ORIGINS in prod.
+// REST CORS options
 function buildCorsOptions() {
   const allowedOrigins = (process.env.CORS_ALLOWED_ORIGINS ?? "")
     .split(",")

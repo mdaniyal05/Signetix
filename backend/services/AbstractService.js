@@ -5,8 +5,6 @@ class AbstractService {
     this.schemaModel = schemaModel;
   }
 
-  //you can't use .session() with create, update and delete as they dont return an immediate result like queries, or get functions
-  //so pass session like this with filters and data -> {session} for create, update and delete
   async getDocuments(session = null) {
     try {
       const document = session

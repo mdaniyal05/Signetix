@@ -45,7 +45,6 @@ class ResendManager {
     return this.#resendClient;
   }
 
-  // Emails a one-time code; returns the Resend send result (throws on transport error).
   async sendOtpEmail(toEmail, otpCode, name = "there") {
     return this.#resendClient.emails.send({
       from: this.#resendConfigDto.fromEmail,

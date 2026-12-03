@@ -1,24 +1,13 @@
 const SignetixException = require("../exception/SignetixException");
 const ServiceFactory = require("../factories/serviceFactory.js");
+const AuthorizationHelper = require("../exception/AuthorizationHelper.js");
 
 class ContactController {
   constructor() {}
 
-  //Get all Contacts
-  getAllContacts = async (request, response) => {
-    try {
-      const contacts = await ServiceFactory.getContactService.getDocuments();
-
-      response.json(contacts);
-    } catch (exception) {
-      response.status(500).json({ error: exception.message });
-    }
-  };
-
   //get all Contacts by Id
   getAllContactsByPhoneNumber = async (request, response) => {
     try {
-      //first fetch the main userId by querying user database, then send the contact information back to frontend
       if (request.params.phoneNumber == null) {
         const signetixException = new SignetixException(
           400,
@@ -47,6 +36,15 @@ class ContactController {
           .status(signetixException.status)
           .json(signetixException.loadResult());
       }
+
+      const ownershipCheck = AuthorizationHelper.enforceOwnership(
+        request,
+        user._id,
+        response,
+        "You can only view your own contacts."
+      );
+      if (ownershipCheck) return ownershipCheck;
+
       //in future use aggregates, better and powerful!
       const contactsQuery =
         ServiceFactory.getContactService.getDocumentsByCustomFiltersQuery({
@@ -82,7 +80,7 @@ class ContactController {
           .json(signetixException.loadResult());
       }
       const contact = await ServiceFactory.getContactService.updateDocument(
-        filters,
+        { ...filters, userId: request.authUserId },
         fieldsToUpdate
       );
 
@@ -111,7 +109,7 @@ class ContactController {
       const updatedContacts = await Promise.all(
         fieldsToUpdateArray.map(async (fields) => {
           return await ServiceFactory.getContactService.updateDocument(
-            { id },
+            { id, userId: request.authUserId },
             fields
           );
         })
@@ -154,6 +152,14 @@ class ContactController {
           .status(signetixException.status)
           .json(signetixException.loadResult());
       }
+
+      const ownershipCheck = AuthorizationHelper.enforceOwnership(
+        request,
+        mainUser._id,
+        response,
+        "You can only edit your own contacts."
+      );
+      if (ownershipCheck) return ownershipCheck;
 
       //User Ids from the given contact numbers
       const contactUsers =
@@ -235,6 +241,14 @@ class ContactController {
           .status(signetixException.status)
           .json(signetixException.loadResult());
       }
+
+      const ownershipCheck = AuthorizationHelper.enforceOwnership(
+        request,
+        userId,
+        response,
+        "You can only delete your own contacts."
+      );
+      if (ownershipCheck) return ownershipCheck;
 
       const deletedContact =
         await ServiceFactory.getContactService.deleteDocument({

@@ -4,7 +4,6 @@ const ExceptionHelper = require("../exception/ExceptionHelper.js");
 const ControllerFactory = require("../factories/controllerFactory.js");
 
 chatRouter.get("/", async (request, response) => {
-  //default for phoneNumber endpoint -> use this for other routers too if a parameter is missing because the route never reaches the controller so needs to be delt here
   return await ExceptionHelper.validate(
     null,
     400,

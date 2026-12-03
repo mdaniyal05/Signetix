@@ -2,6 +2,7 @@ const ServiceFactory = require("../factories/serviceFactory.js");
 const LoggerFactory = require("../factories/loggerFactory.js");
 const Encrypt = require("../utilities/encrypt.js");
 const ExceptionHelper = require("../exception/ExceptionHelper.js");
+const AuthorizationHelper = require("../exception/AuthorizationHelper.js");
 const EventDispatcher = require("../events/eventDispatcher.js");
 const SignetixException = require("../exception/SignetixException.js");
 const ControllerConstants = require("../constants/controllerConstants.js");
@@ -19,38 +20,6 @@ class UserController {
     this.#saltRoundForEncryption =
       ControllerConstants.SALT_ROUND_FOR_USERS_CONTROLLER;
   }
-
-  //Get all Users
-  getAllUsers = async (request, response) => {
-    try {
-      LoggerFactory.getApplicationLogger.info(
-        "Fetching all users from the getAllUsers endpoint..."
-      );
-
-      const users = await ServiceFactory.getUserService.getDocuments();
-
-      response.json(users);
-    } catch (exception) {
-      response.status(500).json({ error: exception.message });
-    }
-  };
-
-  //Get single user
-  getUserById = async (request, response) => {
-    try {
-      LoggerFactory.getApplicationLogger.info(
-        "Fetching the user from the getUserById endpoint..."
-      );
-
-      const userId = request.params.id;
-
-      const user = await ServiceFactory.getUserService.getDocumentById(userId);
-
-      response.json(user);
-    } catch (exception) {
-      response.status(500).json({ error: exception.message });
-    }
-  };
 
   //Get a single User by PhoneNumber
   getUserByPhoneNumber = async (request, response) => {
@@ -83,14 +52,17 @@ class UserController {
           .status(userAuthenticationResult.exception.status)
           .json(userAuthenticationResult.exception.loadResult());
       }
-      //add the authenticationrecord - converts the mongoose document to an object, and then add the authentication record (with the same name)
-      //spreads over all the properties of user object first
-      const userAuthenticationRecord = userAuthenticationResult.data;
+
+      const authRecord =
+        userAuthenticationResult.data[CommonConstants.ZERO_INDEX];
+      const { password, blockedUsers, pushSubscriptions, ...safeUser } =
+        user.toObject();
 
       const finalUser = {
-        ...user.toObject(),
-        userAuthenticationRecord:
-          userAuthenticationRecord[CommonConstants.ZERO_INDEX],
+        ...safeUser,
+        userAuthenticationRecord: authRecord
+          ? { userId: authRecord.userId, isVerified: authRecord.isVerified }
+          : null,
       };
 
       response.json(finalUser);
@@ -236,17 +208,11 @@ class UserController {
         onlyUserObject._id.toString()
       );
 
-      //TODO - tie to a single transaction
-      //use event-driven approach to also create user settings (via an event)
-      //keep this async
       EventDispatcher.dispatchEvent(
         EventConstants.ACCESSIBILITY_SETTINGS_EVENT,
         onlyUserObject._id.toString()
       );
 
-      //TODO - tie to a single transaction
-      //use event-driven approach to also create default user authentication record (via an event)
-      //(if want to use the result, simply use await to wait for the result which will be returned by the event :))
       const userAuthenticationRecord = await EventDispatcher.dispatchEvent(
         EventConstants.USER_AUTHENTICAITON_EVENT,
         {
@@ -318,18 +284,17 @@ class UserController {
 
       if (userObjectValidation) return userObjectValidation;
 
-      // Ownership: a user may only update their own record (prevents IDOR via phoneNumber).
-      if (
-        request.authUserId != null &&
-        existingUserObject._id.toString() !== request.authUserId
-      ) {
-        const forbidden = new SignetixException(
-          403,
-          "You can only update your own profile."
+      const ownershipCheck = AuthorizationHelper.enforceOwnership(
+        request,
+        existingUserObject._id,
+        response,
+        "You can only update your own profile."
+      );
+      if (ownershipCheck) {
+        await ServiceFactory.getMongooseService.abandonMongooseTransaction(
+          mongooseSession
         );
-        return response
-          .status(forbidden.status)
-          .json(forbidden.loadResult());
+        return ownershipCheck;
       }
 
       const updateUserDto = new UpdateUserDto(
@@ -341,7 +306,6 @@ class UserController {
         request.body?.profileStatus
       );
 
-      //encrypt the new password (only when one was actually provided)
       if (updateUserDto.password != null) {
         updateUserDto.password = await Encrypt.encrypt(
           this.#saltRoundForEncryption,
@@ -407,41 +371,6 @@ class UserController {
     }
   };
 
-  //Deletes a user
-  deleteUser = async (request, response) => {
-    try {
-      const filters = request.query;
-
-      LoggerFactory.getApplicationLogger.info("Filters: ", filters);
-
-      LoggerFactory.getApplicationLogger.info("Keys", Object.keys(filters));
-
-      const userObject =
-        await ServiceFactory.getUserService.deleteDocument(filters);
-
-      response.json(userObject);
-    } catch (exception) {
-      response.status(500).json({ error: exception.message });
-    }
-  };
-
-  //Deletes a user
-  deleteUserById = async (request, response) => {
-    try {
-      const userId = request.params.id;
-
-      LoggerFactory.getApplicationLogger.info(userId);
-
-      const userObject =
-        await ServiceFactory.getUserService.deleteDocumentById(userId);
-
-      response.json(userObject);
-    } catch (exception) {
-      response.status(500).json({ error: exception.message });
-    }
-  };
-
-  //Block or unblock another user for the authenticated caller.
   toggleBlock = async (request, response) => {
     try {
       const targetValidation = await ExceptionHelper.validate(
@@ -464,16 +393,13 @@ class UserController {
       );
       if (actorValidation) return actorValidation;
 
-      if (
-        request.authUserId != null &&
-        actor._id.toString() !== request.authUserId
-      ) {
-        const forbidden = new SignetixException(
-          403,
-          "You can only manage your own block list."
-        );
-        return response.status(forbidden.status).json(forbidden.loadResult());
-      }
+      const ownershipCheck = AuthorizationHelper.enforceOwnership(
+        request,
+        actor._id,
+        response,
+        "You can only manage your own block list."
+      );
+      if (ownershipCheck) return ownershipCheck;
 
       const target =
         await ServiceFactory.getUserService.getDocumentByCustomFilters({
@@ -504,7 +430,6 @@ class UserController {
     }
   };
 
-  //List the users the given user has blocked (minimal public fields).
   getBlockedUsers = async (request, response) => {
     try {
       const user = await ServiceFactory.getUserService
@@ -522,6 +447,14 @@ class UserController {
           error: `No such user exists with the phoneNumber: ${request.params.phoneNumber}`,
         });
       }
+
+      const ownershipCheck = AuthorizationHelper.enforceOwnership(
+        request,
+        user._id,
+        response,
+        "You can only view your own block list."
+      );
+      if (ownershipCheck) return ownershipCheck;
 
       response.json(user.blockedUsers ?? []);
     } catch (exception) {
@@ -577,7 +510,7 @@ class UserController {
         `Exception Occured: ${exception.message}`
       );
 
-      return new SignetixResultDto(null, signetixException);
+      return new SignetixResultDto(null, SignetixException);
     }
   }
 
@@ -596,7 +529,7 @@ class UserController {
     );
 
     if (userAuthenticationRecordValidation) {
-      return new SignetixResultDto(null, signetixException);
+      return new SignetixResultDto(null, SignetixException);
     }
 
     return new SignetixResultDto(userAuthenticationRecord);

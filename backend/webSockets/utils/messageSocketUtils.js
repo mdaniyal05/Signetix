@@ -22,7 +22,6 @@ class MessageSocketUtils {
   }
 
   static async undeleteUser(chat, allParticipants) {
-    //set has a lookup of O(1) compared to O(n) of arrays when includes is used
     const userIds =
       await ControllerFactory.getUserController().getUserIds(allParticipants);
 

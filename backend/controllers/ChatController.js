@@ -1,6 +1,7 @@
 const mongoose = require("mongoose");
 const ServiceFactory = require("../factories/serviceFactory.js");
 const ExceptionHelper = require("../exception/ExceptionHelper.js");
+const AuthorizationHelper = require("../exception/AuthorizationHelper.js");
 const SignetixException = require("../exception/SignetixException.js");
 const SignetixResultDto = require("../dtos/SignetixResultDto.js");
 const ControllerConstants = require("../constants/controllerConstants.js");
@@ -11,6 +12,21 @@ class ChatController {
 
   initializeEmptyChat = async (request, response) => {
     try {
+      const mainUser =
+        await ServiceFactory.getUserService.getDocumentByCustomFilters({
+          phoneNumber: request.body.mainUserPhoneNumber,
+        });
+
+      if (mainUser != null) {
+        const ownershipCheck = AuthorizationHelper.enforceOwnership(
+          request,
+          mainUser._id,
+          response,
+          "You can only create chats as yourself."
+        );
+        if (ownershipCheck) return ownershipCheck;
+      }
+
       const result = await this.createAndPostProcessChats(
         request.body.mainUserPhoneNumber,
         request.body.participants
@@ -58,6 +74,14 @@ class ChatController {
       );
 
       if (userValidation) return userValidation;
+
+      const ownershipCheck = AuthorizationHelper.enforceOwnership(
+        request,
+        userObject._id,
+        response,
+        "You can only view your own chats."
+      );
+      if (ownershipCheck) return ownershipCheck;
 
       const chatsQuery =
         ServiceFactory.getChatService.getDocumentsByCustomFiltersQuery({
@@ -112,6 +136,13 @@ class ChatController {
           error: "Chat not found",
         });
       }
+
+      const membershipCheck = AuthorizationHelper.enforceChatMembership(
+        request,
+        chat,
+        response
+      );
+      if (membershipCheck) return membershipCheck;
 
       // Get non-deleted messages for this chat
       const retrievedChat =
@@ -275,7 +306,7 @@ class ChatController {
 
       if (chatValidation) return chatValidation;
 
-      // Check if user is part of this chat - comparing ObjectIds as strings
+      // Check if user is part of this chat
       const isUserPartOfChat =
         chat.mainUserId.toString() === user._id.toString() ||
         chat.participants.some((p) => p.toString() === user._id.toString());
@@ -285,6 +316,14 @@ class ChatController {
           error: "User is not part of this chat",
         });
       }
+
+      const deleteOwnershipCheck = AuthorizationHelper.enforceOwnership(
+        request,
+        user._id,
+        response,
+        "You can only modify your own chats."
+      );
+      if (deleteOwnershipCheck) return deleteOwnershipCheck;
 
       // Soft delete the chat
       const updatedChat = await ServiceFactory.getChatService.softDeleteChat(
@@ -379,6 +418,15 @@ class ChatController {
           error: "User is not part of this chat",
         });
       }
+
+      const pinOwnershipCheck = AuthorizationHelper.enforceOwnership(
+        request,
+        user._id,
+        response,
+        "You can only modify your own chats."
+      );
+      if (pinOwnershipCheck) return pinOwnershipCheck;
+
       // Update pin status
       const updatedChat = await ServiceFactory.getChatService.toggleChatPin(
         chat._id.toString(),
@@ -480,6 +528,15 @@ class ChatController {
           error: "User is not part of this chat",
         });
       }
+
+      const archiveOwnershipCheck = AuthorizationHelper.enforceOwnership(
+        request,
+        user._id,
+        response,
+        "You can only modify your own chats."
+      );
+      if (archiveOwnershipCheck) return archiveOwnershipCheck;
+
       // Update archive status
       const updatedChat = await ServiceFactory.getChatService.toggleArchive(
         chat._id.toString(),
@@ -626,8 +683,6 @@ class ChatController {
       participant._id.toString()
     );
 
-    // Direction-agnostic: one chat per member set. If it already exists, return it
-    // (idempotent) so the client just opens it instead of creating a duplicate.
     const existingChat =
       await ServiceFactory.getChatService.findChatByMemberIds([
         mainUserPhoneNumberUserObject._id.toString(),
@@ -675,23 +730,15 @@ class ChatController {
   async filterChat(cachedChats, phoneNumbers) {
     var chat = null;
     for (var i = 0; i < cachedChats.length; i++) {
-      ///the best way is to combine mainPhoneNumber and targetPhoneNumbers in an array
-      //and match them with the array from the chat (mainuserIdPhoneNumber and participantsPhoneNumbers)
-      //this way if we have an exact match, that's the chat
       const chatPhoneNumbers = [
         ...cachedChats[i].participants,
         cachedChats[i].mainUserId,
       ];
-      //cases where mainUserId is a participant
-      //no need to worry, since both arrays will have the phone numbers in the same format, so should be consistent
       chatPhoneNumbers.sort((a, b) =>
         a.phoneNumber.localeCompare(b.phoneNumber)
       );
 
       phoneNumbers.sort();
-      //since sorted, the comparision will work
-      //once compared, please also check that the length is exact or not - we should not be returning a chat where there are extra participants but the above two phoneNumbers are part of that chat
-      //that will be a wrong chat then
       const perfectMatch =
         phoneNumbers.length == chatPhoneNumbers.length &&
         phoneNumbers.every(

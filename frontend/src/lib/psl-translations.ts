@@ -12,6 +12,16 @@ const URDU_BY_LABEL: Record<string, string> = {
   yes: "جی ہاں",
   thank_you: "شکریہ",
   welcome: "خوش آمدید",
+  doesnt_matter: "کوئی بات نہیں",
+  dont_touch: "ہاتھ مت لگائیں",
+  have_a_nice_day: "آپ کا دن اچھا گزرے",
+  have_you_eaten: "کیا آپ نے کھانا کھایا؟",
+  how_do_you_feel: "آپ کیسا محسوس کر رہے ہیں؟",
+  how_long: "کتنی دیر؟",
+  i_am_learning_sign_language: "میں اشاروں کی زبان سیکھ رہا ہوں",
+  lets_go_to_a_restaurant: "چلیں کسی ریستوران چلتے ہیں",
+  see_you_later: "پھر ملیں گے",
+  what: "کیا؟",
 };
 
 /** English label (model uses snake_case) → readable words. */

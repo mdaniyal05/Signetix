@@ -116,7 +116,6 @@ class TwilioOtpController {
           .json(signetixException.loadResult());
       }
 
-      //since the user is verified - we need to update the user authentication record
       EventDispatcher.dispatchEvent(
         EventConstants.USER_AUTHENTICATION_UPDATE_EVENT,
         { userId: user._id.toString(), isVerified: verifyOtpCode.valid }

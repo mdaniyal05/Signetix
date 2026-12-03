@@ -12,8 +12,6 @@ export interface UpdateUserPayload {
 }
 
 export const usersApi = {
-  getAll: () => api.get<User[]>("/users/all"),
-
   getByPhone: (phoneNumber: string) =>
     api.get<User>(`/users/phone/${enc(phoneNumber)}`),
 

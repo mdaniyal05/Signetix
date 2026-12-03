@@ -9,6 +9,8 @@ import {
 import { io, type Socket } from "socket.io-client";
 
 import { useAuth } from "@/auth/AuthContext";
+import { getSession } from "@/auth/auth-storage";
+import { refreshAccessToken } from "@/api/client";
 import { SOCKET_URL } from "@/config/env";
 
 interface SocketContextValue {
@@ -38,9 +40,11 @@ export function SocketProvider({ children }: { children: ReactNode }) {
       return;
     }
 
+    // Send the access token on each (re)connect; the backend derives identity from it.
     const instance = io(SOCKET_URL, {
       transports: ["websocket"],
       autoConnect: true,
+      auth: (cb) => cb({ token: getSession()?.accessToken ?? "" }),
     });
     socketRef.current = instance;
     setSocket(instance);
@@ -52,8 +56,21 @@ export function SocketProvider({ children }: { children: ReactNode }) {
     instance.on("connect", register);
     instance.on("disconnect", () => setConnected(false));
 
+    // On a rejected handshake, refresh the token once and let socket.io retry.
+    let refreshing = false;
+    const onConnectError = async (error: Error) => {
+      setConnected(false);
+      if (error.message !== "UNAUTHORIZED" || refreshing) return;
+      refreshing = true;
+      const refreshed = await refreshAccessToken();
+      refreshing = false;
+      if (refreshed) instance.connect();
+    };
+    instance.on("connect_error", onConnectError);
+
     return () => {
       instance.off("connect", register);
+      instance.off("connect_error", onConnectError);
       instance.disconnect();
       socketRef.current = null;
       setSocket(null);

@@ -6,11 +6,13 @@ class Socket {
   }
 
   socketRegistrationEvent(socket, userSocketMap) {
-    socket.on("socket-registration", (data) => {
-      //add userID and the socket id to the map
-      userSocketMap.set(data.userPhoneNumber, socket.id);
+    socket.on("socket-registration", () => {
+      const phoneNumber = socket.data?.authPhoneNumber;
+      if (phoneNumber == null) return;
+
+      userSocketMap.set(phoneNumber, socket.id);
       LoggerFactory.getApplicationLogger.info(
-        `User ${data.userPhoneNumber} registered with socket ID: ${socket.id}`
+        `User ${phoneNumber} registered with socket ID: ${socket.id}`
       );
     });
   }

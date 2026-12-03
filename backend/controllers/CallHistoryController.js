@@ -2,6 +2,7 @@ const ServiceFactory = require("../factories/serviceFactory.js");
 const LoggerFactory = require("../factories/loggerFactory.js");
 const Encrypt = require("../utilities/encrypt.js");
 const ExceptionHelper = require("../exception/ExceptionHelper.js");
+const AuthorizationHelper = require("../exception/AuthorizationHelper.js");
 const EventDispatcher = require("../events/eventDispatcher.js");
 const SignetixException = require("../exception/SignetixException.js");
 const ControllerConstants = require("../constants/controllerConstants.js");
@@ -37,6 +38,14 @@ class CallHistoryController {
       );
 
       if (initiatorValidation) return initiatorValidation;
+
+      const ownershipCheck = AuthorizationHelper.enforceOwnership(
+        request,
+        user._id,
+        response,
+        "You can only view your own call history."
+      );
+      if (ownershipCheck) return ownershipCheck;
 
       const callHistoryLogs =
         ServiceFactory.getCallHistoryService.findLogsInOrderByCreatedAtQuery(
@@ -126,6 +135,14 @@ class CallHistoryController {
 
       if (userValidation) return userValidation;
 
+      const ownershipCheck = AuthorizationHelper.enforceOwnership(
+        request,
+        user._id,
+        response,
+        "You can only delete your own call history."
+      );
+      if (ownershipCheck) return ownershipCheck;
+
       const callHistoryLogs =
         await ServiceFactory.getCallHistoryService.getDocumentsByCustomFilters(
           {
@@ -138,8 +155,6 @@ class CallHistoryController {
           mongooseSession
         );
 
-      //we can either throw this error, or silently remove the ones that are valid - for now, ill throw the error
-      //revisit later if needed
       if (request.body.callHistoryLogIds.length != callHistoryLogs.length) {
         const signetixException = new SignetixException(
           400,
@@ -258,7 +273,6 @@ class CallHistoryController {
     return callType ? ControllerConstants.VOICE : ControllerConstants.VIDEO;
   }
 
-  //we dont store this info in the database, require another table to store more detailed responses
   async #preprocessLogs(callLogs) {
     for (var i = 0; i < callLogs.length; i++) {
       callLogs[i].participants.forEach((participant) => {

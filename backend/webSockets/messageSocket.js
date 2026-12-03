@@ -4,25 +4,22 @@ const EventDispatcher = require("../events/eventDispatcher.js");
 const LoggerFactory = require("../factories/loggerFactory.js");
 const CommonConstants = require("../constants/commonConstants.js");
 const WebSocketMessageDto = require("../dtos/WebSocketMessageDto.js");
+const { isActingPhoneAuthorized } = require("./utils/socketIdentity.js");
 
 class MessageSocket {
   #messageQueueName = null;
   #databaseCachedChats = null;
 
   constructor(socket, userSocketMap) {
-    //setup events (for observer/subject pattern)
     EventDispatcher.registerListener(
       EventConstants.CHAT_CREATED_EVENT,
       this.chatCreatedListener.bind(this)
     );
-    //on db update (via an event), update the map/list
     this.#databaseCachedChats = MessageSocketUtils.cacheChats();
     this.messageEvent(socket, userSocketMap);
     this.chatActivityRelay(socket, userSocketMap);
   }
 
-  // Relay-only signal: REST persists the message; this just tells the recipients
-  // their chat changed so they refetch instantly instead of waiting for a poll.
   chatActivityRelay(socket, userSocketMap) {
     socket.on("chat-activity", (data) => {
       const chatId = data?.chatId;
@@ -43,6 +40,8 @@ class MessageSocket {
 
   async messageEvent(socket, userSocketMap) {
     socket.on("message", async (data) => {
+      if (!isActingPhoneAuthorized(socket, data?.senderPhoneNumber)) return;
+
       this.#databaseCachedChats = await this.#databaseCachedChats;
       var pingWasSuccesful = true;
       var chat = null;
@@ -72,7 +71,7 @@ class MessageSocket {
 
         //find the chat now
         if (messageDto.chatId == null || messageDto.chatId == undefined) {
-          //chat cannot be null - if doesn't exist, creates a new one
+
           chat = await this.#getChat(
             messageDto.senderPhoneNumber,
             messageDto.targetPhoneNumbers
@@ -80,14 +79,12 @@ class MessageSocket {
 
           messageDto.chatId = chat._id.toString();
         } else {
-          //still get the chat by chatId to undelete the user (if the user is in the delete array)
           chat = await MessageSocketUtils.filterChatById(
             this.#databaseCachedChats,
             messageDto.chatId
           );
         }
 
-        //if any sender or participant has their id in deleted By, remove it (do it async please, no need to await on a websocket)
         EventDispatcher.dispatchEvent(
           EventConstants.UNDELETED_USER_FROM_CHAT_EVENT,
           {
@@ -142,6 +139,8 @@ class MessageSocket {
     // Handle message editing
     socket.on("edit-message", async (data) => {
       try {
+        if (!isActingPhoneAuthorized(socket, data?.senderPhoneNumber)) return;
+
         if (!data.messageId || !data.newContent || !data.senderPhoneNumber) {
           socket.emit("message-action-failure", {
             error: "Missing required fields for message edit",
@@ -204,6 +203,8 @@ class MessageSocket {
     // Handle message deletion
     socket.on("delete-message", async (data) => {
       try {
+        if (!isActingPhoneAuthorized(socket, data?.senderPhoneNumber)) return;
+
         if (!data.messageId || !data.senderPhoneNumber) {
           socket.emit("message-action-failure", {
             error: "Missing required fields for message delete",
@@ -264,6 +265,8 @@ class MessageSocket {
     // Handle message pin/unpin
     socket.on("pin-message", async (data) => {
       try {
+        if (!isActingPhoneAuthorized(socket, data?.userPhoneNumber)) return;
+
         if (
           !data.messageId ||
           !data.userPhoneNumber ||
@@ -327,7 +330,6 @@ class MessageSocket {
   }
 
   async chatCreatedListener() {
-    //cache upon creation - (better approach since we are not monitoring database constantly + neither querying in each message socket event)
     this.#databaseCachedChats = await MessageSocketUtils.cacheChats();
   }
 

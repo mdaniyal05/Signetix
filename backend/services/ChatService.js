@@ -30,7 +30,6 @@ class ChatService extends AbstractService {
   }
 
   async saveDocument(data, session = null) {
-    //i think its good to invoke the chat save event here, regardless from which controller it was executed - keep things centralized too
     const chat = await super.saveDocument(data, session);
     if (chat === null || chat == undefined) {
       return new SignetixException(
@@ -71,19 +70,16 @@ class ChatService extends AbstractService {
     return super.getDocumentsQuery(session);
   }
 
-  // New methods for enhanced features
-  // Soft delete a chat
   async softDeleteChat(chatId, userId, session = null) {
     const updatedChat = await super.updateDocument(
       { _id: chatId },
       {
-        $addToSet: { deletedBy: userId }, //ensures we dont overwrite the previous array + addToSet ensures the array/set is unique
+        $addToSet: { deletedBy: userId },
         lastActivity: new Date(),
       },
       session
     );
 
-    //trigger the event for the messages (no need to await. Should be async, since the user deleted the chat)
     EventDispatcher.dispatchEvent(EventConstants.SOFT_DELETE_MESSAGE_EVENT, {
       chatId: chatId,
       userId: userId,
@@ -95,7 +91,6 @@ class ChatService extends AbstractService {
   // Pin or unpin a chat
   async toggleChatPin(chatId, userId, isPinned, session = null) {
     if (isPinned) {
-      // Add user to pinnedBy array if not already there
       return await this.schemaModel.findByIdAndUpdate(
         chatId,
         {
@@ -168,9 +163,6 @@ class ChatService extends AbstractService {
     }
   }
 
-  // Direction-agnostic: returns the one chat whose full member set (mainUserId +
-  // participants) exactly equals memberIds, regardless of who created it. This keeps
-  // A->B and B->A in a single thread so no duplicate chats are made.
   async findChatByMemberIds(memberIds, session = null) {
     const idStrings = memberIds.map((id) => id.toString());
 

@@ -47,7 +47,6 @@ class CloudinaryController {
     }
   };
 
-  // Validates the phoneNumber and loads the user; returns {handled:true} if it already responded.
   async #resolveUser(phoneNumber, response) {
     const phoneNumberValidation = await ExceptionHelper.validate(
       phoneNumber,

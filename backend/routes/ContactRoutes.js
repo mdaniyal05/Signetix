@@ -3,11 +3,6 @@ const contactRouter = express.Router();
 const ControllerFactory = require("../factories/controllerFactory.js");
 
 contactRouter.get(
-  "/all",
-  ControllerFactory.getContactController().getAllContacts
-);
-
-contactRouter.get(
   "/:phoneNumber",
   ControllerFactory.getContactController().getAllContactsByPhoneNumber
 );

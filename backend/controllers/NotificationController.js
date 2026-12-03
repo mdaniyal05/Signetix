@@ -41,7 +41,7 @@ class NotificationController {
     });
   };
 
-  //Store a browser push subscription on the user (deduped by endpoint).
+  //Store a browser push subscription on the user.
   subscribe = async (request, response) => {
     try {
       const phoneValidation = await ExceptionHelper.validate(
@@ -90,7 +90,6 @@ class NotificationController {
     }
   };
 
-  //Remove a push subscription (e.g. notifications turned off).
   unsubscribe = async (request, response) => {
     try {
       const phoneValidation = await ExceptionHelper.validate(
@@ -122,7 +121,6 @@ class NotificationController {
     }
   };
 
-  // Fire-and-forget push to every subscription a user has (called from other flows).
   static async sendToUserIds(userIds, payload) {
     try {
       const pushManager = ManagerFactory.getNotificationPushManager();
