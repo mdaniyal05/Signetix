@@ -14,7 +14,7 @@ LOGS_DIR: Path = PROJECT_DIR / "logs"
 HAND_LANDMARKER_TASK: Path = PROJECT_DIR / "hand_landmarker.task"
 
 # Model variant
-MODEL_VARIANT: str = os.environ.get("PSL_MODEL_VARIANT", "_v3")
+MODEL_VARIANT: str = os.environ.get("PSL_MODEL_VARIANT", "_v5")
 
 MODEL_FILE: Path = MODELS_DIR / f"psl_model{MODEL_VARIANT}.keras"
 LABELS_FILE: Path = MODELS_DIR / f"labels{MODEL_VARIANT}.json"
