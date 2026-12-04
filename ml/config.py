@@ -13,7 +13,7 @@ MODELS_DIR: Path = PROJECT_DIR / "models"
 LOGS_DIR: Path = PROJECT_DIR / "logs"
 HAND_LANDMARKER_TASK: Path = PROJECT_DIR / "hand_landmarker.task"
 
-# "_v3" = 20-word + none-class model (default); "_v2" = 20-word rollback; "" = v1 10-word.
+# Model variant
 MODEL_VARIANT: str = os.environ.get("PSL_MODEL_VARIANT", "_v3")
 
 MODEL_FILE: Path = MODELS_DIR / f"psl_model{MODEL_VARIANT}.keras"
@@ -21,7 +21,7 @@ LABELS_FILE: Path = MODELS_DIR / f"labels{MODEL_VARIANT}.json"
 NORMALIZATION_FILE: Path = MODELS_DIR / f"normalization{MODEL_VARIANT}.json"
 TEMPERATURE_FILE: Path = MODELS_DIR / f"temperature{MODEL_VARIANT}.json"
 
-# Vocabulary; must match the dataset sub-folder names. First 10 = v1, next 10 added for v2.
+# Vocabulary
 WORDS: list[str] = [
     "congratulations",
     "excuse_me",
@@ -46,7 +46,8 @@ WORDS: list[str] = [
 ]
 
 NONE_LABEL: str = "__none__"
-INCLUDE_NONE_CLASS: bool = MODEL_VARIANT == "_v3"
+INCLUDE_NONE_CLASS: bool = os.environ.get(
+    "PSL_INCLUDE_NONE", "0" if MODEL_VARIANT in ("", "_v2") else "1") != "0"
 CLASS_NAMES: list[str] = [*WORDS, NONE_LABEL] if INCLUDE_NONE_CLASS else list(WORDS)
 
 SIGNER_ALIASES: dict[str, tuple[str, ...]] = {
@@ -55,18 +56,18 @@ SIGNER_ALIASES: dict[str, tuple[str, ...]] = {
     "rhn": ("rhn",),
 }
 
-# Signers dropped at dataset-build time (quality issues).
-EXCLUDE_SIGNERS: tuple[str, ...] = ("rhn",)
+EXCLUDE_SIGNERS: tuple[str, ...] = tuple(
+    name for name in os.environ.get("PSL_EXCLUDE_SIGNERS", "rhn").split(",") if name)
 
 UNKNOWN_SIGNER: str = "unknown"
 
-# Hand landmark / feature geometry (x,y,z only; Tasks API has no visibility channel).
+# Hand landmark / feature geometry
 NUM_HAND_LANDMARKS: int = 21
 COORDS_PER_LANDMARK: int = 3
 NUM_JOINT_ANGLES: int = 15
 MAX_NUM_HANDS: int = 2
 
-# Per-hand 78; full frame 158 (78*2 + 2 presence flags).
+# Per-hand 78; full frame 158
 PER_HAND_FEATURE_DIM: int = NUM_HAND_LANDMARKS * \
     COORDS_PER_LANDMARK + NUM_JOINT_ANGLES
 FRAME_FEATURE_DIM: int = PER_HAND_FEATURE_DIM * MAX_NUM_HANDS + MAX_NUM_HANDS
@@ -81,13 +82,13 @@ MIN_HAND_DETECTION_CONFIDENCE: float = 0.5
 MIN_HAND_PRESENCE_CONFIDENCE: float = 0.5
 MIN_TRACKING_CONFIDENCE: float = 0.5
 
-# Clip segmentation (a long-enough no-hand run splits signs)
+# Clip segmentation
 REST_MIN_DURATION_SEC: float = 0.5
 MIN_SIGN_DURATION_SEC: float = 0.4
 MAX_SIGN_DURATION_SEC: float = 5.0
 MIN_HANDS_FRACTION: float = 0.3
 
-# None-class mining from the between-sign (transition + rest) regions of each clip.
+# None-class mining from the between-sign.
 NEGATIVE_EDGE_FRAMES: int = 4
 NEGATIVE_MIN_FRAMES: int = 6
 NEGATIVE_MAX_FRAMES: int = 45
@@ -106,7 +107,7 @@ USE_CLASS_WEIGHTS: bool = os.environ.get("PSL_USE_CLASS_WEIGHTS", "0") != "0"
 
 MIN_PER_WORD_ACCURACY: float = 0.60
 
-# Real-time inference knobs.
+# Real time inference knobs.
 INFERENCE_CONFIDENCE_THRESHOLD: float = 0.65
 INFERENCE_CLASS_THRESHOLDS: dict[str, float] = {}
 INFERENCE_MARGIN_THRESHOLD: float = 0.20
