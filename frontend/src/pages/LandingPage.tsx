@@ -1,330 +1,708 @@
+import { useLayoutEffect, useRef, useState, type RefObject } from "react";
 import { Link } from "react-router-dom";
 import {
   ArrowRight,
   Captions,
+  Clock,
+  Globe,
   Hand,
   MessageSquare,
-  Mic,
+  Play,
   ShieldCheck,
-  Sparkles,
   Users,
   Video,
   Volume2,
 } from "lucide-react";
 
-import { Button } from "@/components/ui/button";
-
-const FEATURES = [
-  {
-    icon: Hand,
-    title: "Real-time PSL recognition",
-    description:
-      "Your webcam signs are recognized live and shown as captions during the call — no extra hardware.",
-    tint: "linear-gradient(135deg,#1b4965,#5fa8d3)",
-  },
-  {
-    icon: Video,
-    title: "Built-in video calls",
-    description:
-      "One-to-one video calling with a clean, adaptive grid that fits however many people join.",
-    tint: "linear-gradient(135deg,#2d7587,#62b6cb)",
-  },
-  {
-    icon: Volume2,
-    title: "Spoken captions",
-    description:
-      "Each recognized sign is read aloud with text-to-speech, so hearing participants follow along.",
-    tint: "linear-gradient(135deg,#5fa8d3,#bee9e8)",
-  },
-  {
-    icon: MessageSquare,
-    title: "Messaging built in",
-    description:
-      "Real-time chat with your contacts — send text and media, with read and online status.",
-    tint: "linear-gradient(135deg,#62b6cb,#cae9ff)",
-  },
+const MARQUEE_PHRASES = [
+  "Hello",
+  "How are you",
+  "Thank you",
+  "Good morning",
+  "Welcome",
+  "See you later",
+  "How can I help you",
+  "Have a nice day",
+  "How do you feel",
+  "Congratulations",
+  "Excuse me",
+  "Good bye",
+  "How long",
+  "I am learning sign language",
 ];
 
 const STEPS = [
-  { step: "1", title: "Create an account", text: "Sign up with your phone and email in seconds." },
-  { step: "2", title: "Start a call", text: "Invite a contact or share a meeting link." },
-  { step: "3", title: "Sign naturally", text: "Sign to the camera — captions and speech appear live." },
+  {
+    numeral: "01",
+    icon: Video,
+    title: "Sign to your camera",
+    text: "Join a call and sign naturally, with no gloves or sensors, just the webcam you already have.",
+  },
+  {
+    numeral: "02",
+    icon: Hand,
+    title: "We read it in real time",
+    text: "Signetix follows your hands and matches the movement to Pakistan Sign Language as you go.",
+  },
+  {
+    numeral: "03",
+    icon: Captions,
+    title: "Everyone follows along",
+    text: "Your words appear as captions and are spoken aloud, so the whole room stays in the conversation.",
+  },
 ];
 
-// Floating caption chips near the hero mockup: [label, position, delay].
-const FLOATING_SIGNS: [string, string, string][] = [
-  ["Hello", "-left-3 top-8 sm:-left-8", "0s"],
-  ["Thank you", "-right-3 top-20 sm:-right-10", "1.2s"],
-  ["Yes", "-left-1 bottom-12 sm:-left-6", "2.1s"],
+const FEATURES = [
+  {
+    icon: Captions,
+    title: "Live captions",
+    text: "Every recognized sign appears as on-screen text the moment you make it.",
+  },
+  {
+    icon: Volume2,
+    title: "Spoken aloud",
+    text: "Each sign is read out with natural text-to-speech for hearing participants.",
+  },
+  {
+    icon: Users,
+    title: "Group video calls",
+    text: "Clear one-to-one and group calling with a layout that adapts to the room.",
+  },
+  {
+    icon: Hand,
+    title: "Twenty phrases, growing",
+    text: "Everyday greetings and questions today, with more added as we train.",
+  },
+  {
+    icon: Globe,
+    title: "Runs in your browser",
+    text: "Nothing to install. Open a link, allow the camera, and start signing.",
+  },
+  {
+    icon: ShieldCheck,
+    title: "Private by design",
+    text: "Signs are read in your browser. Only hand movements, not your video, are sent for recognition.",
+  },
+  {
+    icon: MessageSquare,
+    title: "Chat and contacts",
+    text: "Message the people you talk to, and start a call with a single tap.",
+  },
+  {
+    icon: Clock,
+    title: "Call history",
+    text: "Look back on who you spoke with and when, all in one place.",
+  },
 ];
+
+const SIGN_GROUPS = [
+  {
+    label: "Greetings",
+    items: ["Hello", "Good morning", "Good bye", "Welcome", "See you later", "Have a nice day"],
+  },
+  {
+    label: "Courtesy",
+    items: ["Thank you", "Excuse me", "Congratulations", "Yes", "What", "Doesn't matter"],
+  },
+  {
+    label: "Questions",
+    items: ["How are you", "How do you feel", "How can I help you", "How long", "Have you eaten"],
+  },
+  {
+    label: "Everyday",
+    items: ["Let's go to a restaurant", "Don't touch", "I am learning sign language"],
+  },
+];
+
+const FAQS = [
+  {
+    q: "Do I need any special hardware?",
+    a: "No. It works with the webcam you already have, with no gloves, sensors, or extra devices.",
+  },
+  {
+    q: "Which sign language does it support?",
+    a: "Pakistan Sign Language. It currently recognizes twenty everyday words and phrases, with more on the way.",
+  },
+  {
+    q: "Does it work in group calls?",
+    a: "Yes. Captions appear for everyone in the room, and each sign is spoken aloud so hearing participants can follow.",
+  },
+  {
+    q: "Is my conversation private?",
+    a: "Recognition reads your hand movements in the browser, so your camera feed is never sent to the recognition server, and calls take place in private rooms that need a secure sign-in to join.",
+  },
+  {
+    q: "Is it finished?",
+    a: "It is an active project. Recognition keeps improving as we train with more signers.",
+  },
+];
+
+const FOOTER_COLUMNS = [
+  {
+    heading: "Product",
+    links: [
+      { label: "How it works", href: "#how" },
+      { label: "Features", href: "#features" },
+      { label: "The signs", href: "#signs" },
+      { label: "Try a test call", href: "/recognition-test" },
+    ],
+  },
+  {
+    heading: "Account",
+    links: [
+      { label: "Sign in", href: "/login" },
+      { label: "Create account", href: "/signup" },
+    ],
+  },
+  {
+    heading: "About",
+    links: [
+      { label: "Our mission", href: "#about" },
+      { label: "Questions", href: "#faq" },
+    ],
+  },
+];
+
+const PRIMARY_BUTTON =
+  "inline-flex h-11 items-center justify-center gap-2 rounded-lg bg-[#5fa8d3] px-7 text-xs font-semibold uppercase tracking-[0.14em] text-[#05131b] transition hover:bg-[#7cc0dd] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#cae9ff]/60 focus-visible:ring-offset-2 focus-visible:ring-offset-[#0a1f2b]";
+
+const GHOST_BUTTON =
+  "inline-flex h-11 items-center justify-center gap-2 rounded-lg border border-white/15 px-7 text-xs font-semibold uppercase tracking-[0.14em] text-[#dceaf1] transition hover:border-[#5fa8d3]/70 hover:bg-white/[0.04] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#cae9ff]/40 focus-visible:ring-offset-2 focus-visible:ring-offset-[#0a1f2b]";
 
 const CURRENT_YEAR = new Date().getFullYear();
 
-export function LandingPage() {
+function useScrollReveal(rootRef: RefObject<HTMLDivElement | null>) {
+  useLayoutEffect(() => {
+    const root = rootRef.current;
+    if (!root) return;
+
+    root.classList.add("ls-reveal-ready");
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          if (entry.isIntersecting) {
+            entry.target.classList.add("is-visible");
+            observer.unobserve(entry.target);
+          }
+        }
+      },
+      { threshold: 0.12, rootMargin: "0px 0px -8% 0px" },
+    );
+    root.querySelectorAll("[data-reveal]").forEach((node) => observer.observe(node));
+    return () => observer.disconnect();
+  }, [rootRef]);
+}
+
+function revealDelay(index: number, step = 70, cap = 6) {
+  return { transitionDelay: `${Math.min(index, cap) * step}ms` };
+}
+
+function FooterLink({ label, href }: { label: string; href: string }) {
+  const className = "text-sm text-[#8fb4c6] transition-colors hover:text-[#eaf4f9]";
+  if (href.startsWith("/")) {
+    return (
+      <Link to={href} className={className}>
+        {label}
+      </Link>
+    );
+  }
   return (
-    <div className="relative min-h-screen overflow-hidden bg-[#061018] text-white">
+    <a href={href} className={className}>
+      {label}
+    </a>
+  );
+}
+
+function MarqueeRow({ ariaHidden }: { ariaHidden?: boolean }) {
+  return (
+    <div className="flex shrink-0 items-center" aria-hidden={ariaHidden}>
+      {MARQUEE_PHRASES.map((phrase) => (
+        <span key={phrase} className="flex items-center">
+          <span className="whitespace-nowrap px-7 text-xs uppercase tracking-[0.22em] text-[#6f98ab]">
+            {phrase}
+          </span>
+          <span className="size-1 rounded-full bg-[#2d7587]" />
+        </span>
+      ))}
+    </div>
+  );
+}
+
+export function LandingPage() {
+  const rootRef = useRef<HTMLDivElement>(null);
+  useScrollReveal(rootRef);
+
+  return (
+    <div ref={rootRef} className="ls min-h-screen bg-[#0a1f2b] text-[#a9cdde] antialiased">
       <LandingStyles />
 
-      {/* Animated teal/blue backdrop */}
-      <div aria-hidden className="pointer-events-none absolute inset-0 -z-10">
-        <div className="absolute inset-0 bg-linear-to-b from-[#0d2a3a] via-[#081e2a] to-[#061018]" />
-        <div className="landing-blob absolute -left-24 top-10 size-96 rounded-full bg-[#1b4965]/50 blur-[120px]" />
-        <div className="landing-blob absolute -right-24 top-44 size-96 rounded-full bg-[#5fa8d3]/25 blur-[130px]" style={{ animationDelay: "-7s" }} />
-        <div className="landing-blob absolute left-1/3 top-136 size-112 rounded-full bg-[#62b6cb]/20 blur-[140px]" style={{ animationDelay: "-14s" }} />
-        <div className="landing-grid absolute inset-0 opacity-[0.06]" />
-      </div>
+      <div
+        aria-hidden
+        className="pointer-events-none fixed inset-x-0 top-0 -z-10 h-[60vh] bg-[radial-gradient(60%_60%_at_50%_0%,rgba(95,168,211,0.10),transparent_70%)]"
+      />
 
-      {/* Nav */}
-      <header className="sticky top-0 z-20 border-b border-white/5 bg-[#061018]/70 backdrop-blur-xl">
-        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6">
-          <Link to="/" className="flex items-center">
-            <img src="/logo.png" alt="Signetix" className="h-14 w-auto object-contain brightness-0 invert" />
+      <header className="sticky top-0 z-30 border-b border-white/[0.06] bg-[#0a1f2b]/85 backdrop-blur">
+        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-5 sm:px-8">
+          <Link to="/" className="ls-serif text-2xl tracking-tight text-[#eef7fb]">
+            Signetix
           </Link>
-          <nav className="flex items-center gap-2">
-            <Button asChild variant="ghost" className="text-white/80 hover:bg-white/10 hover:text-white">
-              <Link to="/login">Sign in</Link>
-            </Button>
-            <Button asChild className="brand-cta border-0 text-white">
-              <Link to="/signup">Get started</Link>
-            </Button>
+          <nav className="hidden items-center gap-9 md:flex">
+            <a href="#how" className="text-sm text-[#a9cdde] transition-colors hover:text-[#eef7fb]">
+              How it works
+            </a>
+            <a href="#features" className="text-sm text-[#a9cdde] transition-colors hover:text-[#eef7fb]">
+              Features
+            </a>
+            <a href="#signs" className="text-sm text-[#a9cdde] transition-colors hover:text-[#eef7fb]">
+              The signs
+            </a>
+            <a href="#about" className="text-sm text-[#a9cdde] transition-colors hover:text-[#eef7fb]">
+              About
+            </a>
           </nav>
+          <div className="flex items-center gap-3">
+            <Link
+              to="/login"
+              className="hidden text-sm text-[#cfe3ee] transition-colors hover:text-[#eef7fb] sm:inline"
+            >
+              Sign in
+            </Link>
+            <Link
+              to="/signup"
+              className="inline-flex h-9 items-center rounded-lg bg-[#5fa8d3] px-4 text-xs font-semibold uppercase tracking-[0.12em] text-[#05131b] transition hover:bg-[#7cc0dd]"
+            >
+              Get started
+            </Link>
+          </div>
         </div>
       </header>
 
-      {/* Hero */}
-      <section className="mx-auto max-w-6xl px-4 pb-20 pt-16 sm:px-6 sm:pt-24">
-        <div className="grid items-center gap-12 lg:grid-cols-2">
-          <div className="text-center lg:text-left">
-            <div className="fade-up inline-flex items-center gap-2 rounded-full border border-[#5fa8d3]/30 bg-[#5fa8d3]/10 px-3 py-1 text-xs font-medium text-[#bee9e8]">
-              <Sparkles className="size-3.5" />
-              Pakistan Sign Language, recognized live
-            </div>
-            <h1 className="fade-up mt-5 text-balance text-4xl font-bold leading-[1.05] tracking-tight sm:text-6xl" style={{ animationDelay: "0.08s" }}>
-              Where conversations{" "}
-              <span className="brand-text">speak every language</span>
-            </h1>
-            <p className="fade-up mx-auto mt-5 max-w-xl text-balance text-lg text-[#9fcbe5] lg:mx-0" style={{ animationDelay: "0.16s" }}>
-              Signetix turns Pakistan Sign Language into live captions and speech
-              during a video call — so everyone's in the conversation.
+      <section className="mx-auto max-w-6xl px-5 pb-16 pt-14 sm:px-8 sm:pt-20">
+        <div className="grid items-center gap-14 lg:grid-cols-[1.05fr_1fr]">
+          <div>
+            <p className="ls-rise text-[11px] uppercase tracking-[0.28em] text-[#5fa8d3]">
+              Pakistan Sign Language · live in every call
             </p>
-            <div className="fade-up mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row lg:justify-start" style={{ animationDelay: "0.24s" }}>
-              <Button asChild size="lg" className="brand-cta border-0 text-white">
-                <Link to="/signup">
-                  Get started free
-                  <ArrowRight className="size-4" />
-                </Link>
-              </Button>
-              <Button asChild size="lg" variant="outline" className="border-white/15 bg-white/5 text-white hover:bg-white/10 hover:text-white">
-                <Link to="/recognition-test">Try the live demo</Link>
-              </Button>
+            <h1
+              className="ls-serif ls-rise mt-6 text-5xl font-light leading-[1.04] tracking-tight text-[#eef7fb] sm:text-6xl lg:text-7xl"
+              style={{ animationDelay: "0.07s" }}
+            >
+              Where hands find
+              <br />
+              their <em className="italic text-[#8fd0e0]">voice</em>.
+            </h1>
+            <p
+              className="ls-rise mt-7 max-w-xl text-lg leading-relaxed text-[#a9cdde]"
+              style={{ animationDelay: "0.14s" }}
+            >
+              Signetix recognizes Pakistan Sign Language during a video call and speaks it
+              aloud, so a Deaf friend and a hearing friend can simply talk, in one shared
+              conversation.
+            </p>
+            <div
+              className="ls-rise mt-9 flex flex-col gap-3 sm:flex-row sm:items-center"
+              style={{ animationDelay: "0.21s" }}
+            >
+              <Link to="/signup" className={PRIMARY_BUTTON}>
+                Get started
+                <ArrowRight className="size-4" strokeWidth={1.75} />
+              </Link>
+              <Link to="/recognition-test" className={GHOST_BUTTON}>
+                Try a quick test
+              </Link>
             </div>
-            <div className="fade-up mt-8 flex items-center justify-center gap-5 text-sm text-[#9fcbe5]/80 lg:justify-start" style={{ animationDelay: "0.32s" }}>
-              <span className="flex items-center gap-1.5"><Users className="size-4" /> Group ready</span>
-              <span className="flex items-center gap-1.5"><ShieldCheck className="size-4" /> Secure by default</span>
+            <div
+              className="ls-rise mt-10 flex flex-wrap items-center gap-x-7 gap-y-3 text-sm text-[#7ea7bb]"
+              style={{ animationDelay: "0.28s" }}
+            >
+              <span className="flex items-center gap-2">
+                <Hand className="size-4 text-[#5fa8d3]" strokeWidth={1.5} />
+                Twenty phrases
+              </span>
+              <span className="flex items-center gap-2">
+                <Globe className="size-4 text-[#5fa8d3]" strokeWidth={1.5} />
+                In your browser
+              </span>
+              <span className="flex items-center gap-2">
+                <Volume2 className="size-4 text-[#5fa8d3]" strokeWidth={1.5} />
+                Spoken aloud
+              </span>
             </div>
           </div>
 
-          <div className="fade-up relative" style={{ animationDelay: "0.2s" }}>
-            <HeroMockup />
+          <div className="ls-rise" style={{ animationDelay: "0.18s" }}>
+            <DemoFrame />
           </div>
         </div>
       </section>
 
-      {/* Features */}
-      <section className="mx-auto max-w-6xl px-4 py-16 sm:px-6">
-        <div className="mx-auto mb-12 max-w-2xl text-center">
-          <h2 className="text-3xl font-semibold tracking-tight">Everything in one place</h2>
-          <p className="mt-3 text-[#9fcbe5]">
-            Accessibility-first calling, with the messaging you already expect.
-          </p>
-        </div>
-        <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
-          {FEATURES.map(({ icon: Icon, title, description, tint }) => (
-            <div key={title} className="group rounded-2xl border border-white/10 bg-white/4 p-5 backdrop-blur transition-all duration-300 hover:-translate-y-1.5 hover:border-[#5fa8d3]/40 hover:bg-white/6 hover:shadow-[0_20px_60px_-15px_rgba(95,168,211,0.45)]">
-              <div className="mb-4 flex size-11 items-center justify-center rounded-xl text-white shadow-lg transition-transform duration-300 group-hover:scale-110" style={{ backgroundImage: tint }}>
-                <Icon className="size-5" />
-              </div>
-              <h3 className="font-medium">{title}</h3>
-              <p className="mt-1.5 text-sm text-[#9fcbe5]/80">{description}</p>
-            </div>
-          ))}
+      <section className="border-y border-white/[0.06] bg-[#0b2430]">
+        <div className="ls-marquee relative overflow-hidden py-6">
+          <div className="ls-marquee-track">
+            <MarqueeRow />
+            <MarqueeRow ariaHidden />
+          </div>
         </div>
       </section>
 
-      {/* How it works */}
-      <section className="relative border-y border-white/5 bg-[#0a2231]/60">
-        <div className="mx-auto max-w-6xl px-4 py-16 sm:px-6">
-          <div className="mx-auto mb-12 max-w-2xl text-center">
-            <h2 className="text-3xl font-semibold tracking-tight">How it works</h2>
-            <p className="mt-3 text-[#9fcbe5]">Up and running in three steps.</p>
+      <section id="about" className="scroll-mt-24 border-b border-white/[0.06]">
+        <div className="mx-auto grid max-w-6xl gap-12 px-5 py-24 sm:px-8 lg:grid-cols-[1fr_1.1fr] lg:gap-20">
+          <div>
+            <p data-reveal className="text-[11px] uppercase tracking-[0.28em] text-[#5fa8d3]">
+              Why Signetix
+            </p>
+            <h2
+              data-reveal
+              style={revealDelay(1)}
+              className="ls-serif mt-5 text-4xl font-light leading-[1.1] tracking-tight text-[#eef7fb] sm:text-5xl"
+            >
+              Built for the conversations
+              <br />
+              that get <em className="italic text-[#8fd0e0]">left out</em>.
+            </h2>
           </div>
-          <div className="grid gap-8 sm:grid-cols-3">
-            {STEPS.map(({ step, title, text }) => (
-              <div key={step} className="text-center">
-                <div className="brand-cta mx-auto mb-4 flex size-12 items-center justify-center rounded-2xl text-lg font-semibold text-white">
-                  {step}
+          <div className="space-y-6 text-lg leading-relaxed text-[#a9cdde]">
+            <p data-reveal>
+              Across Pakistan, hundreds of thousands of people speak with their hands. Most video
+              calls cannot hear them. A sign goes unseen, a question goes unanswered, and someone is
+              quietly left out of their own conversation.
+            </p>
+            <p data-reveal style={revealDelay(1)}>
+              Signetix was built to close that gap. It watches for Pakistan Sign Language in an
+              ordinary video call, turns it into words on screen, and speaks those words aloud, so
+              people who sign and people who speak can meet in the middle.
+            </p>
+            <p data-reveal style={revealDelay(2)} className="text-[#7ea7bb]">
+              At its heart, it is about making sure no one has to sit out the conversation.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <section id="how" className="scroll-mt-24 border-b border-white/[0.06] bg-[#0b2430]">
+        <div className="mx-auto max-w-6xl px-5 py-24 sm:px-8">
+          <div className="max-w-2xl">
+            <p data-reveal className="text-[11px] uppercase tracking-[0.28em] text-[#5fa8d3]">
+              How it works
+            </p>
+            <h2
+              data-reveal
+              style={revealDelay(1)}
+              className="ls-serif mt-5 text-4xl font-light tracking-tight text-[#eef7fb] sm:text-5xl"
+            >
+              Three steps to being <em className="italic text-[#8fd0e0]">understood</em>.
+            </h2>
+          </div>
+          <div className="mt-14 grid gap-6 md:grid-cols-3">
+            {STEPS.map(({ numeral, icon: Icon, title, text }, index) => (
+              <div
+                key={numeral}
+                data-reveal
+                style={revealDelay(index, 110)}
+                className="rounded-2xl border border-white/[0.08] bg-white/[0.02] p-7"
+              >
+                <div className="flex items-center justify-between">
+                  <span className="ls-serif text-3xl font-light text-[#2d7587]">{numeral}</span>
+                  <Icon className="size-5 text-[#5fa8d3]" strokeWidth={1.5} />
                 </div>
-                <h3 className="font-medium">{title}</h3>
-                <p className="mt-1.5 text-sm text-[#9fcbe5]/80">{text}</p>
+                <h3 className="ls-serif mt-6 text-xl text-[#eef7fb]">{title}</h3>
+                <p className="mt-3 text-[15px] leading-relaxed text-[#9ec0d2]">{text}</p>
               </div>
             ))}
           </div>
         </div>
       </section>
 
-      {/* CTA */}
-      <section className="mx-auto max-w-6xl px-4 py-20 sm:px-6">
-        <div className="relative overflow-hidden rounded-3xl border border-white/10 px-6 py-16 text-center" style={{ backgroundImage: "linear-gradient(135deg,#153a51,#1b4965,#2d7587)" }}>
-          <div aria-hidden className="landing-blob absolute -right-12 -top-12 size-56 rounded-full bg-[#5fa8d3]/40 blur-3xl" />
-          <div aria-hidden className="landing-blob absolute -bottom-16 -left-10 size-64 rounded-full bg-[#62b6cb]/30 blur-3xl" style={{ animationDelay: "-8s" }} />
-          <div className="relative">
-            <h2 className="text-balance text-3xl font-semibold tracking-tight sm:text-4xl">Start signing today</h2>
-            <p className="mx-auto mt-3 max-w-xl text-[#bee9e8]">
-              Free to try. Create an account and make your first accessible call in minutes.
+      <section id="features" className="scroll-mt-24 border-b border-white/[0.06]">
+        <div className="mx-auto max-w-6xl px-5 py-24 sm:px-8">
+          <div className="max-w-2xl">
+            <p data-reveal className="text-[11px] uppercase tracking-[0.28em] text-[#5fa8d3]">
+              What is inside
             </p>
-            <div className="mt-7 flex justify-center">
-              <Button asChild size="lg" className="border-0 bg-white text-[#1b4965] shadow-xl transition-transform hover:-translate-y-0.5 hover:bg-white/90">
-                <Link to="/signup">
-                  Create your account
-                  <ArrowRight className="size-4" />
-                </Link>
-              </Button>
-            </div>
+            <h2
+              data-reveal
+              style={revealDelay(1)}
+              className="ls-serif mt-5 text-4xl font-light tracking-tight text-[#eef7fb] sm:text-5xl"
+            >
+              Everything you need to <em className="italic text-[#8fd0e0]">connect</em>.
+            </h2>
+          </div>
+          <div className="mt-14 grid gap-px overflow-hidden rounded-2xl border border-white/[0.08] bg-white/[0.06] sm:grid-cols-2 lg:grid-cols-4">
+            {FEATURES.map(({ icon: Icon, title, text }, index) => (
+              <div
+                key={title}
+                data-reveal
+                style={revealDelay(index, 55)}
+                className="bg-[#0a1f2b] p-7 transition-colors hover:bg-[#0d2835]"
+              >
+                <Icon className="size-6 text-[#5fa8d3]" strokeWidth={1.4} />
+                <h3 className="ls-serif mt-5 text-lg text-[#eef7fb]">{title}</h3>
+                <p className="mt-2.5 text-sm leading-relaxed text-[#9ec0d2]">{text}</p>
+              </div>
+            ))}
           </div>
         </div>
       </section>
 
-      {/* Footer */}
-      <footer className="border-t border-white/5">
-        <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-3 px-4 py-8 text-sm text-[#9fcbe5]/70 sm:flex-row sm:px-6">
-          <img src="/logo.png" alt="Signetix" className="h-10 w-auto object-contain brightness-0 invert" />
-          <span>© {CURRENT_YEAR} Signetix. All rights reserved.</span>
+      <section id="signs" className="scroll-mt-24 border-b border-white/[0.06] bg-[#0b2430]">
+        <div className="mx-auto max-w-6xl px-5 py-24 sm:px-8">
+          <div className="flex flex-wrap items-end justify-between gap-6">
+            <div className="max-w-2xl">
+              <p data-reveal className="text-[11px] uppercase tracking-[0.28em] text-[#5fa8d3]">
+                The vocabulary
+              </p>
+              <h2
+                data-reveal
+                style={revealDelay(1)}
+                className="ls-serif mt-5 text-4xl font-light tracking-tight text-[#eef7fb] sm:text-5xl"
+              >
+                The phrases we <em className="italic text-[#8fd0e0]">recognize</em> today.
+              </h2>
+              <p data-reveal style={revealDelay(2)} className="mt-5 max-w-xl text-lg leading-relaxed text-[#a9cdde]">
+                Twenty everyday signs, the words real conversations are made of. More are added each
+                time we train with new signers.
+              </p>
+            </div>
+            <span
+              data-reveal
+              style={revealDelay(2)}
+              className="rounded-full border border-[#5fa8d3]/30 px-4 py-1.5 text-xs uppercase tracking-[0.18em] text-[#8fd0e0]"
+            >
+              20 phrases
+            </span>
+          </div>
+          <div className="mt-14 grid gap-10 sm:grid-cols-2 lg:grid-cols-4">
+            {SIGN_GROUPS.map(({ label, items }, index) => (
+              <div key={label} data-reveal style={revealDelay(index, 90)}>
+                <h3 className="text-[11px] uppercase tracking-[0.24em] text-[#6f98ab]">{label}</h3>
+                <div className="mt-4 flex flex-wrap gap-2">
+                  {items.map((item) => (
+                    <span
+                      key={item}
+                      className="rounded-full border border-white/[0.09] bg-white/[0.03] px-3.5 py-1.5 text-sm text-[#cfe3ee]"
+                    >
+                      {item}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      <section className="border-b border-white/[0.06]">
+        <div className="mx-auto max-w-4xl px-5 py-24 text-center sm:px-8">
+          <p
+            data-reveal
+            className="ls-serif text-3xl font-light leading-[1.3] text-[#dceaf1] sm:text-4xl sm:leading-[1.3]"
+          >
+            “Everyone deserves to be understood in the language that comes naturally to them,
+            including the ones spoken with <em className="italic text-[#8fd0e0]">hands</em>.”
+          </p>
+          <p data-reveal style={revealDelay(1)} className="mt-8 text-xs uppercase tracking-[0.24em] text-[#6f98ab]">
+            Signetix
+          </p>
+        </div>
+      </section>
+
+      <section id="faq" className="scroll-mt-24 border-b border-white/[0.06] bg-[#0b2430]">
+        <div className="mx-auto grid max-w-6xl gap-12 px-5 py-24 sm:px-8 lg:grid-cols-[1fr_1.4fr] lg:gap-20">
+          <div>
+            <p data-reveal className="text-[11px] uppercase tracking-[0.28em] text-[#5fa8d3]">
+              Good to know
+            </p>
+            <h2
+              data-reveal
+              style={revealDelay(1)}
+              className="ls-serif mt-5 text-4xl font-light tracking-tight text-[#eef7fb] sm:text-5xl"
+            >
+              Questions,
+              <br />
+              <em className="italic text-[#8fd0e0]">answered</em>.
+            </h2>
+          </div>
+          <div className="divide-y divide-white/[0.08] border-y border-white/[0.08]">
+            {FAQS.map(({ q, a }, index) => (
+              <details key={q} data-reveal style={revealDelay(index, 60)} className="group py-5">
+                <summary className="flex cursor-pointer list-none items-center justify-between gap-4 text-[#eef7fb]">
+                  <span className="ls-serif text-lg">{q}</span>
+                  <span className="text-[#5fa8d3] transition-transform duration-300 group-open:rotate-45">
+                    <Plus />
+                  </span>
+                </summary>
+                <p className="mt-3 max-w-2xl text-[15px] leading-relaxed text-[#9ec0d2]">{a}</p>
+              </details>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      <section className="border-b border-white/[0.06]">
+        <div className="mx-auto max-w-4xl px-5 py-28 text-center sm:px-8">
+          <h2
+            data-reveal
+            className="ls-serif text-4xl font-light tracking-tight text-[#eef7fb] sm:text-6xl"
+          >
+            Start the <em className="italic text-[#8fd0e0]">conversation</em>.
+          </h2>
+          <p data-reveal style={revealDelay(1)} className="mx-auto mt-6 max-w-xl text-lg leading-relaxed text-[#a9cdde]">
+            Create a free account and make your first call where every sign is seen, read, and heard.
+          </p>
+          <div
+            data-reveal
+            style={revealDelay(2)}
+            className="mt-10 flex flex-col items-center justify-center gap-3 sm:flex-row"
+          >
+            <Link to="/signup" className={PRIMARY_BUTTON}>
+              Create your account
+              <ArrowRight className="size-4" strokeWidth={1.75} />
+            </Link>
+            <Link to="/recognition-test" className={GHOST_BUTTON}>
+              See it recognize a sign
+            </Link>
+          </div>
+        </div>
+      </section>
+
+      <footer className="bg-[#081821]">
+        <div className="mx-auto max-w-6xl px-5 py-16 sm:px-8">
+          <div className="grid gap-12 lg:grid-cols-[1.4fr_1fr_1fr_1fr]">
+            <div data-reveal>
+              <img
+                src="/logo-full.png"
+                alt="Signetix"
+                className="h-24 w-auto brightness-0 invert"
+                style={{ opacity: 0.85 }}
+              />
+              <p className="mt-5 max-w-xs text-sm leading-relaxed text-[#8fb4c6]">
+                Pakistan Sign Language, live in every call. Built with care so no one is left out.
+              </p>
+            </div>
+            {FOOTER_COLUMNS.map(({ heading, links }, index) => (
+              <div key={heading} data-reveal style={revealDelay(index + 1, 80)}>
+                <h3 className="text-[11px] uppercase tracking-[0.24em] text-[#6f98ab]">{heading}</h3>
+                <ul className="mt-5 space-y-3">
+                  {links.map((link) => (
+                    <li key={link.label}>
+                      <FooterLink label={link.label} href={link.href} />
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ))}
+          </div>
+          <div className="mt-14 flex flex-col items-center justify-between gap-3 border-t border-white/[0.06] pt-8 text-xs text-[#6f98ab] sm:flex-row">
+            <span>© {CURRENT_YEAR} Signetix. All rights reserved.</span>
+            <span>Made for accessible conversations.</span>
+          </div>
         </div>
       </footer>
     </div>
   );
 }
 
-/** Glassy app-window mock: a call tile, live caption bar, floating chat card and sign chips. */
-function HeroMockup() {
+function DemoFrame() {
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const [started, setStarted] = useState(false);
+
+  function play() {
+    const video = videoRef.current;
+    if (video) {
+      void video.play().catch(() => undefined);
+    }
+    setStarted(true);
+  }
+
   return (
-    <div className="relative mx-auto max-w-md">
-      {FLOATING_SIGNS.map(([label, position, delay]) => (
-        <div
-          key={label}
-          className={`landing-float absolute z-10 rounded-full border border-white/15 bg-white/10 px-3 py-1.5 text-xs font-medium text-[#bee9e8] shadow-lg backdrop-blur ${position}`}
-          style={{ animationDelay: delay }}
-        >
-          {label}
+    <figure className="relative mx-auto w-full max-w-lg">
+      <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-2.5 shadow-[0_30px_80px_-40px_rgba(3,15,22,0.9)]">
+        <div className="flex items-center gap-2 px-2 pb-2.5 pt-1">
+          <span className="size-2.5 rounded-full bg-white/15" />
+          <span className="size-2.5 rounded-full bg-white/15" />
+          <span className="size-2.5 rounded-full bg-white/15" />
+          <span className="ml-auto flex items-center gap-1.5 text-[11px] uppercase tracking-[0.16em] text-[#8fb4c6]">
+            <span className="relative flex size-2">
+              <span className="absolute inline-flex size-full animate-ping rounded-full bg-[#62b6cb] opacity-60" />
+              <span className="relative inline-flex size-2 rounded-full bg-[#62b6cb]" />
+            </span>
+            Live
+          </span>
         </div>
-      ))}
 
-      {/* Floating chat card */}
-      <div className="landing-float absolute -right-6 bottom-6 z-10 hidden w-48 rounded-2xl border border-white/10 bg-[#0d2a3a]/90 p-3 shadow-2xl backdrop-blur sm:block" style={{ animationDelay: "0.8s" }}>
-        <div className="flex items-center gap-2">
-          <div className="flex size-7 items-center justify-center rounded-full" style={{ backgroundImage: "linear-gradient(135deg,#2d7587,#62b6cb)" }}>
-            <Users className="size-3.5 text-white" />
-          </div>
-          <div className="min-w-0">
-            <div className="flex items-center gap-1 text-[11px] font-medium text-white">
-              Ayesha
-              <span className="size-1.5 rounded-full bg-emerald-400" />
-            </div>
-            <div className="truncate text-[11px] text-[#9fcbe5]/80">See you on the call!</div>
-          </div>
+        <div className="relative aspect-video overflow-hidden rounded-xl bg-[#07161e]">
+          <video
+            ref={videoRef}
+            src="/demo.mp4"
+            poster="/demo-poster.jpg"
+            controls={started}
+            playsInline
+            preload="metadata"
+            className="h-full w-full object-cover"
+          />
+
+          {started ? null : (
+            <>
+              <button
+                type="button"
+                onClick={play}
+                aria-label="Play the demo"
+                className="group absolute inset-0 flex flex-col items-center justify-center gap-4"
+              >
+                <span className="flex size-16 items-center justify-center rounded-full border border-white/25 bg-white/10 backdrop-blur transition group-hover:scale-105 group-hover:border-[#8fd0e0]/60">
+                  <Play className="ml-0.5 size-6 fill-[#eef7fb] text-[#eef7fb]" strokeWidth={0} />
+                </span>
+                <span className="text-xs uppercase tracking-[0.2em] text-[#cfe3ee]">
+                  Watch the demo
+                </span>
+              </button>
+
+              <div className="pointer-events-none absolute inset-x-0 bottom-0 flex justify-center p-4">
+                <span className="flex items-center gap-2.5 rounded-full bg-[#07161e]/85 px-4 py-2 ring-1 ring-white/10 backdrop-blur">
+                  <span className="size-1.5 rounded-full bg-[#62b6cb]" />
+                  <span className="text-sm text-[#eef7fb]">Thank you</span>
+                  <span className="text-xs text-[#7ea7bb]">live caption</span>
+                </span>
+              </div>
+            </>
+          )}
         </div>
       </div>
-
-      <div className="rounded-[1.75rem] border border-white/10 bg-white/4 p-2 shadow-2xl backdrop-blur">
-        <div className="relative aspect-4/3 overflow-hidden rounded-[1.35rem]" style={{ backgroundImage: "linear-gradient(135deg,#0f2a3b,#153a51)" }}>
-          {/* subtle glow */}
-          <div aria-hidden className="landing-blob absolute left-1/2 top-1/2 size-56 -translate-x-1/2 -translate-y-1/2 rounded-full bg-[#5fa8d3]/30 blur-3xl" />
-
-          {/* signing figure */}
-          <div className="absolute inset-0 flex items-center justify-center">
-            <div className="landing-float flex size-28 items-center justify-center rounded-full text-white shadow-2xl" style={{ backgroundImage: "linear-gradient(135deg,#1b4965,#62b6cb)" }}>
-              <Hand className="size-12" />
-            </div>
-          </div>
-
-          {/* top row */}
-          <div className="absolute inset-x-0 top-0 flex items-center justify-between p-3">
-            <span className="flex items-center gap-1.5 rounded-full bg-black/40 px-2.5 py-1 text-[11px] font-medium text-white backdrop-blur">
-              <Captions className="size-3" /> Live captions
-            </span>
-            <span className="flex items-center gap-1.5 rounded-full bg-black/40 px-2.5 py-1 text-[11px] text-white backdrop-blur">
-              <Mic className="size-3" />
-              <span className="relative flex size-2">
-                <span className="absolute inline-flex size-full animate-ping rounded-full bg-[#62b6cb] opacity-75" />
-                <span className="relative inline-flex size-2 rounded-full bg-[#62b6cb]" />
-              </span>
-            </span>
-          </div>
-
-          {/* caption bar */}
-          <div className="absolute inset-x-0 bottom-0 flex justify-center p-4">
-            <div className="flex items-center gap-3 rounded-full bg-[#061018]/90 px-5 py-2.5 shadow-lg ring-1 ring-white/10 backdrop-blur">
-              <span className="relative flex size-2">
-                <span className="absolute inline-flex size-full animate-ping rounded-full bg-emerald-400 opacity-75" />
-                <span className="relative inline-flex size-2 rounded-full bg-emerald-500" />
-              </span>
-              <span className="brand-text font-semibold">Thank you</span>
-              <span className="text-sm text-[#9fcbe5]/70">98%</span>
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
+      <figcaption className="mt-4 text-center text-sm text-[#7ea7bb]">
+        A live call, captioned and spoken in real time.
+      </figcaption>
+    </figure>
   );
 }
 
-/** Keyframes, gradients and the grid texture for the landing (respects reduced-motion). */
+function Plus() {
+  return (
+    <svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden>
+      <path d="M9 3v12M3 9h12" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+    </svg>
+  );
+}
+
 function LandingStyles() {
   return (
     <style>{`
-      .brand-text {
-        background-image: linear-gradient(120deg,#62b6cb,#bee9e8 55%,#5fa8d3);
-        -webkit-background-clip: text; background-clip: text; color: transparent;
+      .ls-serif { font-family: 'Fraunces', Georgia, 'Times New Roman', serif; font-optical-sizing: auto; }
+      html { scroll-behavior: smooth; }
+
+      .ls-rise { opacity: 0; transform: translateY(14px); animation: lsRise .7s cubic-bezier(.22,.61,.36,1) forwards; }
+      @keyframes lsRise { to { opacity: 1; transform: none; } }
+
+      [data-reveal] { transition: opacity .8s cubic-bezier(.22,.61,.36,1), transform .8s cubic-bezier(.22,.61,.36,1); }
+      .ls-reveal-ready [data-reveal] { opacity: 0; transform: translateY(24px); }
+      .ls-reveal-ready [data-reveal].is-visible { opacity: 1; transform: none; }
+
+      .ls-marquee {
+        -webkit-mask-image: linear-gradient(to right, transparent, #000 8%, #000 92%, transparent);
+        mask-image: linear-gradient(to right, transparent, #000 8%, #000 92%, transparent);
       }
-      .brand-cta {
-        background-image: linear-gradient(120deg,#1b4965,#2d7587,#5fa8d3);
-        background-size: 180% 180%;
-        box-shadow: 0 10px 30px -8px rgba(27,73,101,0.6);
-        transition: background-position .6s ease, transform .25s ease, box-shadow .25s ease;
-      }
-      .brand-cta:hover {
-        background-position: 100% 50%;
-        transform: translateY(-2px);
-        box-shadow: 0 16px 40px -8px rgba(95,168,211,0.6);
-      }
-      .landing-grid {
-        background-image:
-          linear-gradient(to right, rgba(190,233,232,.5) 1px, transparent 1px),
-          linear-gradient(to bottom, rgba(190,233,232,.5) 1px, transparent 1px);
-        background-size: 46px 46px;
-        mask-image: radial-gradient(ellipse 70% 50% at 50% 0%, #000 40%, transparent 75%);
-      }
-      @keyframes landingBlob {
-        0%,100% { transform: translate(0,0) scale(1); }
-        33% { transform: translate(22px,-24px) scale(1.06); }
-        66% { transform: translate(-18px,20px) scale(0.96); }
-      }
-      @keyframes landingFloat {
-        0%,100% { transform: translateY(0); }
-        50% { transform: translateY(-10px); }
-      }
-      @keyframes landingFadeUp {
-        from { opacity: 0; transform: translateY(16px); }
-        to { opacity: 1; transform: translateY(0); }
-      }
-      .landing-blob { animation: landingBlob 24s ease-in-out infinite; will-change: transform; }
-      .landing-float { animation: landingFloat 6s ease-in-out infinite; will-change: transform; }
-      .fade-up { opacity: 0; animation: landingFadeUp .65s cubic-bezier(.22,.61,.36,1) forwards; }
-      @media (prefers-reduced-motion: reduce) {
-        .landing-blob, .landing-float { animation: none; }
-        .fade-up { opacity: 1; animation: none; }
-        .brand-cta { transition: none; }
-      }
+      .ls-marquee-track { display: flex; width: max-content; animation: lsMarquee 45s linear infinite; }
+      .ls-marquee:hover .ls-marquee-track { animation-play-state: paused; }
+      @keyframes lsMarquee { from { transform: translateX(0); } to { transform: translateX(-50%); } }
     `}</style>
   );
 }
