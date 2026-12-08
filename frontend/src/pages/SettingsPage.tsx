@@ -141,23 +141,11 @@ export function SettingsPage() {
 
               <SettingRow
                 label="Notifications"
-                description="Receive call and message notifications"
+                description="Get notified of new messages, even when Signetix is closed"
               >
                 <Switch
                   checked={settings.notificationEnabled}
                   onCheckedChange={handleNotificationToggle}
-                />
-              </SettingRow>
-
-              <SettingRow
-                label="Auto-download media"
-                description="Automatically download received media"
-              >
-                <Switch
-                  checked={settings.autoDownload}
-                  onCheckedChange={(checked) =>
-                    update({ autoDownload: checked })
-                  }
                 />
               </SettingRow>
             </>
