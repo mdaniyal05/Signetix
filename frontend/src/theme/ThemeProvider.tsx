@@ -17,7 +17,7 @@ interface ThemeContextValue {
 }
 
 const ThemeContext = createContext<ThemeContextValue>({
-  theme: "Light",
+  theme: "Dark",
   setTheme: () => undefined,
 });
 
@@ -28,7 +28,7 @@ function readStoredTheme(): Theme {
   } catch {
     /* ignore */
   }
-  return "Light";
+  return "Dark";
 }
 
 function applyTheme(theme: Theme): void {

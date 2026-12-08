@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { Camera, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -36,11 +36,6 @@ export function SettingsPage() {
   const { data: settings, isLoading } = useSettings(phone);
   const updateSettings = useUpdateSettings(phone);
   const { setTheme } = useTheme();
-
-  // Keep the applied theme in sync with the stored preference.
-  useEffect(() => {
-    if (settings?.theme) setTheme(settings.theme);
-  }, [settings?.theme, setTheme]);
 
   const update = (patch: Parameters<typeof updateSettings.mutate>[0]) =>
     updateSettings.mutate(patch, {

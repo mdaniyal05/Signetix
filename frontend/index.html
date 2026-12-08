@@ -11,6 +11,15 @@
       rel="stylesheet"
     />
     <title>Signetix</title>
+    <script>
+      (function () {
+        try {
+          if (localStorage.getItem("signetix.theme") !== "Light") {
+            document.documentElement.classList.add("dark");
+          }
+        } catch (e) {}
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>

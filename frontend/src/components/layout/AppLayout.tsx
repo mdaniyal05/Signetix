@@ -24,6 +24,9 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
+import { useEffect } from "react";
+import { useSettings } from "@/hooks/useSettings";
+import { useTheme } from "@/theme/ThemeProvider";
 
 const NAV_ITEMS = [
   { to: "/dashboard", label: "Dashboard", icon: LayoutDashboard, end: true },
@@ -36,9 +39,15 @@ const NAV_ITEMS = [
 export function AppLayout() {
   const { session, logout } = useAuth();
   const navigate = useNavigate();
+  const { setTheme } = useTheme();
+  const { data: settings } = useSettings(session?.phoneNumber);
 
   // Refetch chats instantly when a participant sends/edits/deletes a message.
   useChatRealtime();
+
+  useEffect(() => {
+    if (settings?.theme) setTheme(settings.theme);
+  }, [settings?.theme, setTheme]);
 
   const handleLogout = () => {
     logout();
