@@ -138,7 +138,7 @@ export function AppLayout() {
               className="flex w-full items-center justify-center gap-2 bg-amber-500/15 px-4 py-2 text-sm text-amber-700 hover:bg-amber-500/25 dark:text-amber-400"
             >
               <MailWarning className="size-4" />
-              Your email isn't verified yet — verify now
+              Your email isn't verified yet. verify now
             </button>
           )}
 

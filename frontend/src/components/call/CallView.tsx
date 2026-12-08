@@ -171,7 +171,7 @@ export function CallView({ meetingId, onLeave }: CallViewProps) {
     return mine ?? theirs;
   }, [recognition.latest, shared.remoteLatest]);
 
-  useSignSpeech(caption?.entry ?? null, speechOn && recognitionOn, language);
+  useSignSpeech(shared.remoteLatest ?? null, speechOn, language);
 
   if (joinError) {
     return (
