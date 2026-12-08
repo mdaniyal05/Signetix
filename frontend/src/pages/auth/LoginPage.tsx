@@ -21,16 +21,16 @@ export function LoginPage() {
   const location = useLocation();
   const from = (location.state as { from?: string } | null)?.from ?? "/";
 
-  const [phoneNumber, setPhoneNumber] = useState("");
+  const [identifier, setIdentifier] = useState("");
   const [password, setPassword] = useState("");
   const [submitting, setSubmitting] = useState(false);
 
   const handleSubmit = async (event: FormEvent) => {
     event.preventDefault();
-    if (!phoneNumber.trim() || !password) return;
+    if (!identifier.trim() || !password) return;
     setSubmitting(true);
     try {
-      await login(phoneNumber.trim(), password);
+      await login(identifier.trim(), password);
       navigate(from, { replace: true });
     } catch (error) {
       toast.error("Sign in failed", {
@@ -56,14 +56,14 @@ export function LoginPage() {
         <CardContent>
           <form className="space-y-4" onSubmit={handleSubmit}>
             <div className="space-y-2">
-              <Label htmlFor="phone">Phone number</Label>
+              <Label htmlFor="identifier">Phone number or email</Label>
               <Input
-                id="phone"
-                type="tel"
-                autoComplete="tel"
-                placeholder="+1234567890"
-                value={phoneNumber}
-                onChange={(event) => setPhoneNumber(event.target.value)}
+                id="identifier"
+                type="text"
+                autoComplete="username"
+                placeholder="+1234567890 or you@example.com"
+                value={identifier}
+                onChange={(event) => setIdentifier(event.target.value)}
               />
             </div>
             <div className="space-y-2">
@@ -79,7 +79,7 @@ export function LoginPage() {
             <Button
               type="submit"
               className="w-full"
-              disabled={submitting || !phoneNumber.trim() || !password}
+              disabled={submitting || !identifier.trim() || !password}
             >
               {submitting && <Loader2 className="animate-spin" />}
               Sign in

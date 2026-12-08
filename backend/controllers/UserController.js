@@ -73,14 +73,19 @@ class UserController {
 
   login = async (request, response) => {
     try {
-      const phoneNumberValidation = await ExceptionHelper.validate(
-        request.body.phoneNumber,
+      const identifier =
+        request.body.identifier ??
+        request.body.phoneNumber ??
+        request.body.email;
+
+      const identifierValidation = await ExceptionHelper.validate(
+        identifier,
         400,
-        `phoneNumber is not provided.`,
+        `phoneNumber or email is not provided.`,
         response
       );
 
-      if (phoneNumberValidation) return phoneNumberValidation;
+      if (identifierValidation) return identifierValidation;
 
       const passwordValidation = await ExceptionHelper.validate(
         request.body.password,
@@ -90,9 +95,15 @@ class UserController {
       );
 
       if (passwordValidation) return passwordValidation;
+
+      const normalizedIdentifier = identifier.toString().trim();
+
       const user =
         await ServiceFactory.getUserService.getDocumentByCustomFilters({
-          phoneNumber: request.body.phoneNumber,
+          $or: [
+            { phoneNumber: normalizedIdentifier },
+            { email: normalizedIdentifier.toLowerCase() },
+          ],
         });
 
       const userValidation = await ExceptionHelper.validate(

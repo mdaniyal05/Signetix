@@ -4,8 +4,8 @@ import type { AuthResponse } from "@/types/api";
 const enc = encodeURIComponent;
 
 export const authApi = {
-  login: (phoneNumber: string, password: string) =>
-    api.post<AuthResponse>("/auth/users/login", { phoneNumber, password }),
+  login: (identifier: string, password: string) =>
+    api.post<AuthResponse>("/auth/users/login", { identifier, password }),
 
   signup: (name: string, phoneNumber: string, email: string, password: string) =>
     api.post<AuthResponse>("/auth/users/create", {

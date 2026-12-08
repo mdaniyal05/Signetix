@@ -74,6 +74,7 @@ export function SettingsPage() {
 
       <ProfileCard
         phone={phone}
+        email={session?.email ?? ""}
         name={session?.name ?? ""}
         status={session?.profileStatus ?? ""}
         profilePicture={session?.profilePicture}
@@ -153,6 +154,7 @@ export function SettingsPage() {
 
 interface ProfileCardProps {
   phone: string;
+  email: string;
   name: string;
   status: string;
   profilePicture?: string;
@@ -161,6 +163,7 @@ interface ProfileCardProps {
 
 function ProfileCard({
   phone,
+  email,
   name: initialName,
   status: initialStatus,
   profilePicture,
@@ -277,6 +280,10 @@ function ProfileCard({
         <div className="space-y-2">
           <Label>Phone number</Label>
           <Input value={phone} disabled />
+        </div>
+        <div className="space-y-2">
+          <Label>Email</Label>
+          <Input value={email} disabled />
         </div>
         <Button onClick={save} disabled={saving || !name.trim() || !dirty}>
           {saving && <Loader2 className="animate-spin" />}

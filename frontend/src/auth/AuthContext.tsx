@@ -21,7 +21,7 @@ import type { AuthResponse, AuthSession } from "@/types/api";
 interface AuthContextValue {
   session: AuthSession | null;
   isAuthenticated: boolean;
-  login: (phoneNumber: string, password: string) => Promise<void>;
+  login: (identifier: string, password: string) => Promise<void>;
   signup: (
     name: string,
     phoneNumber: string,
@@ -56,8 +56,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // Force logout if the API client gives up on refreshing the token.
   useEffect(() => onUnauthorized(() => setSessionState(null)), []);
 
-  const login = useCallback(async (phoneNumber: string, password: string) => {
-    const response = await authApi.login(phoneNumber, password);
+  const login = useCallback(async (identifier: string, password: string) => {
+    const response = await authApi.login(identifier, password);
     const next = toSession(response);
     persistSession(next);
     setSessionState(next);
