@@ -1,16 +1,27 @@
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useParticipant } from "@videosdk.live/react-sdk";
 import { MicOff, VideoOff } from "lucide-react";
 
+export interface TileCaption {
+  label: string;
+  at: number;
+}
+
 interface ParticipantTileProps {
   participantId: string;
+  caption?: TileCaption | null;
 }
+
+const CAPTION_TTL_MS = 4000;
 
 function streamTrack(stream: unknown): MediaStreamTrack | undefined {
   return (stream as { track?: MediaStreamTrack } | undefined)?.track;
 }
 
-export function ParticipantTile({ participantId }: ParticipantTileProps) {
+export function ParticipantTile({
+  participantId,
+  caption,
+}: ParticipantTileProps) {
   const { webcamStream, micStream, webcamOn, micOn, displayName, isLocal } =
     useParticipant(participantId);
 
@@ -29,7 +40,6 @@ export function ParticipantTile({ participantId }: ParticipantTileProps) {
     if (webcamMediaStream) void video.play().catch(() => undefined);
   }, [webcamMediaStream]);
 
-  // Play remote audio only (never the local mic, to avoid echo).
   useEffect(() => {
     const audio = audioRef.current;
     if (!audio || isLocal) return;
@@ -37,6 +47,16 @@ export function ParticipantTile({ participantId }: ParticipantTileProps) {
     audio.srcObject = micOn && track ? new MediaStream([track]) : null;
     if (micOn && track) void audio.play().catch(() => undefined);
   }, [micStream, micOn, isLocal]);
+
+  const captionLabel = caption?.label ?? null;
+  const captionAt = caption?.at ?? 0;
+  const [hiddenAt, setHiddenAt] = useState(0);
+  useEffect(() => {
+    if (isLocal || !captionLabel) return;
+    const timer = window.setTimeout(() => setHiddenAt(captionAt), CAPTION_TTL_MS);
+    return () => window.clearTimeout(timer);
+  }, [isLocal, captionLabel, captionAt]);
+  const captionShown = !isLocal && !!captionLabel && captionAt !== hiddenAt;
 
   return (
     <div className="relative h-full w-full overflow-hidden rounded-xl border bg-muted">
@@ -56,6 +76,14 @@ export function ParticipantTile({ participantId }: ParticipantTileProps) {
       )}
 
       {!isLocal && <audio ref={audioRef} autoPlay />}
+
+      {captionShown ? (
+        <div className="pointer-events-none absolute inset-x-0 bottom-9 flex justify-center px-3">
+          <span className="max-w-[90%] truncate rounded-md bg-black/70 px-3 py-1 text-center text-sm font-medium capitalize text-white backdrop-blur-sm">
+            {captionLabel}
+          </span>
+        </div>
+      ) : null}
 
       <div className="absolute bottom-2 left-2 flex items-center gap-2 rounded-md bg-black/60 px-2 py-1 text-xs text-white">
         {!micOn && <MicOff className="size-3.5 text-red-400" />}

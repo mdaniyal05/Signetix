@@ -1,34 +1,24 @@
 import { useLayoutEffect, useRef, useState } from "react";
 
 import { ParticipantTile } from "./ParticipantTile";
+import type { TileCaption } from "./ParticipantTile";
 
 interface ParticipantGridProps {
   participantIds: string[];
+  captions: Record<string, TileCaption>;
 }
 
 const TILE_ASPECT = 16 / 9;
 const GAP = 12;
 
-interface Layout {
-  tileWidth: number;
-  tileHeight: number;
+function columnsFor(count: number): number {
+  return Math.ceil(Math.sqrt(count));
 }
 
-function bestLayout(count: number, width: number, height: number): Layout {
-  let best: Layout = { tileWidth: 0, tileHeight: 0 };
-  for (let columns = 1; columns <= count; columns += 1) {
-    const rows = Math.ceil(count / columns);
-    const widthLimited = (width - (columns - 1) * GAP) / columns;
-    const heightLimited = ((height - (rows - 1) * GAP) / rows) * TILE_ASPECT;
-    const tileWidth = Math.min(widthLimited, heightLimited);
-    if (tileWidth > best.tileWidth) {
-      best = { tileWidth, tileHeight: tileWidth / TILE_ASPECT };
-    }
-  }
-  return best;
-}
-
-export function ParticipantGrid({ participantIds }: ParticipantGridProps) {
+export function ParticipantGrid({
+  participantIds,
+  captions,
+}: ParticipantGridProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ width: 0, height: 0 });
 
@@ -53,27 +43,36 @@ export function ParticipantGrid({ participantIds }: ParticipantGridProps) {
     );
   }
 
-  const layout =
-    size.width > 0 && size.height > 0
-      ? bestLayout(participantIds.length, size.width, size.height)
-      : null;
+  const count = participantIds.length;
+  const columns = columnsFor(count);
+  const rows = Math.ceil(count / columns);
+  const widthLimited = (size.width - (columns - 1) * GAP) / columns;
+  const heightLimited = ((size.height - (rows - 1) * GAP) / rows) * TILE_ASPECT;
+  const tileWidth = Math.floor(Math.max(0, Math.min(widthLimited, heightLimited)));
+  const tileHeight = tileWidth / TILE_ASPECT;
+  const rowWidth = columns * tileWidth + (columns - 1) * GAP;
+  const ready = size.width > 0 && size.height > 0 && tileWidth > 0;
 
   return (
     <div
       ref={containerRef}
-      className="flex h-full w-full flex-wrap content-center items-center justify-center"
-      style={{ gap: GAP }}
+      className="flex h-full w-full items-center justify-center"
     >
-      {layout
-        ? participantIds.map((id) => (
-            <div
-              key={id}
-              style={{ width: layout.tileWidth, height: layout.tileHeight }}
-            >
-              <ParticipantTile participantId={id} />
+      {ready ? (
+        <div
+          className="flex flex-wrap justify-center"
+          style={{ gap: GAP, width: rowWidth, maxWidth: "100%" }}
+        >
+          {participantIds.map((id) => (
+            <div key={id} style={{ width: tileWidth, height: tileHeight }}>
+              <ParticipantTile
+                participantId={id}
+                caption={captions[id] ?? null}
+              />
             </div>
-          ))
-        : null}
+          ))}
+        </div>
+      ) : null}
     </div>
   );
 }

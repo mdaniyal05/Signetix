@@ -8,7 +8,6 @@ import { VIDEOSDK_TOKEN } from "@/config/env";
 import { useAuth } from "@/auth/AuthContext";
 import { useSettings } from "@/hooks/useSettings";
 
-import { CaptionBar } from "@/components/recognition/CaptionBar";
 import { RecognitionStatus } from "@/components/recognition/RecognitionStatus";
 import { TranscriptPanel } from "@/components/recognition/TranscriptPanel";
 import { useLocalWebcamStream } from "@/hooks/useLocalWebcamStream";
@@ -16,9 +15,11 @@ import { usePslRecognition } from "@/hooks/usePslRecognition";
 import { useSignSpeech, speechSupported } from "@/hooks/useSignSpeech";
 import { useSharedCaptions } from "@/hooks/useSharedCaptions";
 import { transcriptToSentence } from "@/lib/recognition-state";
+import { signLabel } from "@/lib/psl-translations";
 import type { DisplayEntry } from "@/types/recognition";
 import { CallControls } from "./CallControls";
 import { ParticipantGrid } from "./ParticipantGrid";
+import type { TileCaption } from "./ParticipantTile";
 
 interface CallViewProps {
   meetingId: string;
@@ -159,17 +160,13 @@ export function CallView({ meetingId, onLeave }: CallViewProps) {
   }, [recognition.transcript, shared.remoteTranscript]);
   const sentence = useMemo(() => transcriptToSentence(transcript), [transcript]);
 
-  // Caption bar shows the most recent sign from anyone, tagged with who signed it.
-  const caption = useMemo(() => {
-    const mine = recognition.latest
-      ? { entry: recognition.latest, speaker: "You" }
-      : null;
-    const theirs = shared.remoteLatest
-      ? { entry: shared.remoteLatest, speaker: shared.remoteLatest.speakerName }
-      : null;
-    if (mine && theirs) return mine.entry.at >= theirs.entry.at ? mine : theirs;
-    return mine ?? theirs;
-  }, [recognition.latest, shared.remoteLatest]);
+  const captions = useMemo<Record<string, TileCaption>>(() => {
+    const map: Record<string, TileCaption> = {};
+    for (const [id, entry] of Object.entries(shared.remoteByParticipant)) {
+      map[id] = { label: signLabel(entry.word, language), at: entry.at };
+    }
+    return map;
+  }, [shared.remoteByParticipant, language]);
 
   useSignSpeech(shared.remoteLatest ?? null, speechOn, language);
 
@@ -207,17 +204,8 @@ export function CallView({ meetingId, onLeave }: CallViewProps) {
       </div>
 
       <div className="grid min-h-0 flex-1 grid-cols-1 grid-rows-[1fr_11rem] gap-3 lg:grid-cols-[1fr_320px] lg:grid-rows-1">
-        <div className="relative min-h-0">
-          <ParticipantGrid participantIds={participantIds} />
-          {recognitionOn && (
-            <CaptionBar
-              latest={caption?.entry ?? null}
-              speaker={caption?.speaker}
-              isSigning={recognition.isSigning}
-              language={language}
-              className="absolute inset-x-0 bottom-3 px-3"
-            />
-          )}
+        <div className="min-h-0">
+          <ParticipantGrid participantIds={participantIds} captions={captions} />
         </div>
 
         <div className="min-h-0">

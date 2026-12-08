@@ -17,6 +17,9 @@ export function useSharedCaptions(
   const [remoteLatest, setRemoteLatest] = useState<RemoteCaptionEntry | null>(
     null,
   );
+  const [remoteByParticipant, setRemoteByParticipant] = useState<
+    Record<string, RemoteCaptionEntry>
+  >({});
 
   const { publish } = usePubSub(CAPTION_TOPIC, {
     onMessageReceived: (msg) => {
@@ -45,6 +48,7 @@ export function useSharedCaptions(
         speakerName: msg.senderName || "Participant",
       };
       setRemoteLatest(entry);
+      setRemoteByParticipant((prev) => ({ ...prev, [entry.speakerId]: entry }));
       setRemoteTranscript((prev) =>
         [...prev, entry].slice(-MAX_REMOTE_ENTRIES),
       );
@@ -67,8 +71,9 @@ export function useSharedCaptions(
 
   const clearRemote = useCallback(() => {
     setRemoteLatest(null);
+    setRemoteByParticipant({});
     setRemoteTranscript([]);
   }, []);
 
-  return { remoteLatest, remoteTranscript, clearRemote };
+  return { remoteLatest, remoteByParticipant, remoteTranscript, clearRemote };
 }
