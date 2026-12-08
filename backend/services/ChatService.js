@@ -193,7 +193,7 @@ class ChatService extends AbstractService {
   async updateChatActivity(chatId, session = null) {
     return await super.updateDocument(
       { _id: chatId },
-      { lastActivity: new Date() },
+      { lastActivity: new Date(), deletedBy: [] },
       session
     );
   }

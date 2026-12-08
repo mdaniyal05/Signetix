@@ -85,10 +85,14 @@ class ChatController {
 
       const chatsQuery =
         ServiceFactory.getChatService.getDocumentsByCustomFiltersQuery({
-          $or: [
-            //checks in both mainUserId + participants!
-            { mainUserId: userObject._id.toString() },
-            { participants: { $in: [userObject._id.toString()] } },
+          $and: [
+            {
+              $or: [
+                { mainUserId: userObject._id.toString() },
+                { participants: { $in: [userObject._id.toString()] } },
+              ],
+            },
+            { deletedBy: { $ne: userObject._id } },
           ],
         });
 
