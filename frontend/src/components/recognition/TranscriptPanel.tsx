@@ -66,9 +66,6 @@ export function TranscriptPanel({
                       {signLabel(entry.word, language)}
                     </span>
                   </span>
-                  <span className="shrink-0 text-xs text-muted-foreground">
-                    {Math.round(entry.confidence * 100)}%
-                  </span>
                 </li>
               ))}
           </ul>

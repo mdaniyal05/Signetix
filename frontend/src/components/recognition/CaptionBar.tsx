@@ -34,9 +34,6 @@ export function CaptionBar({
           <span className="text-xl font-semibold capitalize">
             {signLabel(latest.word, language)}
           </span>
-          <span className="text-sm text-white/70">
-            {Math.round(latest.confidence * 100)}%
-          </span>
         </div>
       ) : (
         <div className="pointer-events-auto rounded-full bg-black/50 px-5 py-2 text-sm text-white/80 backdrop-blur-sm">

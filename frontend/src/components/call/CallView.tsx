@@ -175,7 +175,7 @@ export function CallView({ meetingId, onLeave }: CallViewProps) {
 
   if (joinError) {
     return (
-      <div className="mx-auto flex h-[70vh] max-w-md flex-col items-center justify-center gap-4 p-6 text-center">
+      <div className="mx-auto flex h-dvh max-w-md flex-col items-center justify-center gap-4 p-6 text-center">
         <p className="font-medium">Couldn't join the meeting</p>
         <p className="text-sm text-muted-foreground">{joinError}</p>
         <Button variant="outline" onClick={onLeave}>
@@ -187,7 +187,7 @@ export function CallView({ meetingId, onLeave }: CallViewProps) {
 
   if (!joined) {
     return (
-      <div className="flex h-[70vh] flex-col items-center justify-center gap-3 text-muted-foreground">
+      <div className="flex h-dvh flex-col items-center justify-center gap-3 text-muted-foreground">
         <Loader2 className="size-8 animate-spin" />
         <p>Joining meeting…</p>
       </div>
@@ -195,8 +195,8 @@ export function CallView({ meetingId, onLeave }: CallViewProps) {
   }
 
   return (
-    <div className="mx-auto flex w-full max-w-7xl flex-col gap-4 p-4">
-      <div className="flex items-center justify-between">
+    <div className="flex h-dvh flex-col gap-3 p-3 sm:p-4">
+      <div className="flex shrink-0 items-center justify-between">
         <div className="text-sm text-muted-foreground">
           Meeting <span className="font-mono text-foreground">{meetingId}</span>
         </div>
@@ -206,33 +206,32 @@ export function CallView({ meetingId, onLeave }: CallViewProps) {
         />
       </div>
 
-      <div className="grid items-stretch gap-4 lg:grid-cols-[1fr_320px]">
-        <ParticipantGrid participantIds={participantIds} />
-
-        {/* Fills the grid height on lg (transcript scrolls inside); fixed height on mobile. */}
-        <div className="relative h-[50vh] min-h-0 lg:h-auto">
-          <div className="inset-0 h-full lg:absolute">
-            <TranscriptPanel
-              transcript={transcript}
-              sentence={sentence}
+      <div className="grid min-h-0 flex-1 grid-cols-1 grid-rows-[1fr_11rem] gap-3 lg:grid-cols-[1fr_320px] lg:grid-rows-1">
+        <div className="relative min-h-0">
+          <ParticipantGrid participantIds={participantIds} />
+          {recognitionOn && (
+            <CaptionBar
+              latest={caption?.entry ?? null}
+              speaker={caption?.speaker}
+              isSigning={recognition.isSigning}
               language={language}
-              onClear={() => {
-                recognition.clearTranscript();
-                shared.clearRemote();
-              }}
+              className="absolute inset-x-0 bottom-3 px-3"
             />
-          </div>
+          )}
+        </div>
+
+        <div className="min-h-0">
+          <TranscriptPanel
+            transcript={transcript}
+            sentence={sentence}
+            language={language}
+            onClear={() => {
+              recognition.clearTranscript();
+              shared.clearRemote();
+            }}
+          />
         </div>
       </div>
-
-      {recognitionOn && (
-        <CaptionBar
-          latest={caption?.entry ?? null}
-          speaker={caption?.speaker}
-          isSigning={recognition.isSigning}
-          language={language}
-        />
-      )}
 
       <CallControls
         micOn={localMicOn}

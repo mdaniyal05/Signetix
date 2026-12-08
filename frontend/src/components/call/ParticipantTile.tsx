@@ -39,7 +39,7 @@ export function ParticipantTile({ participantId }: ParticipantTileProps) {
   }, [micStream, micOn, isLocal]);
 
   return (
-    <div className="relative aspect-video overflow-hidden rounded-xl border bg-muted">
+    <div className="relative h-full w-full overflow-hidden rounded-xl border bg-muted">
       {webcamMediaStream ? (
         <video
           ref={videoRef}

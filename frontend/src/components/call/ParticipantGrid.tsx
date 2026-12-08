@@ -4,23 +4,30 @@ interface ParticipantGridProps {
   participantIds: string[];
 }
 
+function columnsFor(count: number): number {
+  if (count <= 1) return 1;
+  if (count <= 4) return 2;
+  if (count <= 9) return 3;
+  return 4;
+}
+
 export function ParticipantGrid({ participantIds }: ParticipantGridProps) {
   if (participantIds.length === 0) {
     return (
-      <div className="flex aspect-video w-full items-center justify-center rounded-xl border bg-muted text-sm text-muted-foreground">
+      <div className="flex h-full w-full items-center justify-center rounded-xl border bg-muted text-sm text-muted-foreground">
         Waiting for participants…
       </div>
     );
   }
 
-  // auto-fit tiles: columns grow/shrink with the participant count and width.
-  const minTileWidth = participantIds.length === 1 ? "100%" : "240px";
+  const columns = columnsFor(participantIds.length);
 
   return (
     <div
-      className="grid gap-3"
+      className="grid h-full w-full gap-3"
       style={{
-        gridTemplateColumns: `repeat(auto-fit, minmax(min(${minTileWidth}, 100%), 1fr))`,
+        gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))`,
+        gridAutoRows: "minmax(0, 1fr)",
       }}
     >
       {participantIds.map((id) => (
