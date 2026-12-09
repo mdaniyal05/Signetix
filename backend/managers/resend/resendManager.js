@@ -4,6 +4,7 @@ const { Resend } = require("resend");
 const ResendConfig = require("./models/ResendConfig.js");
 const LoggerFactory = require("../../factories/loggerFactory.js");
 const SignetixException = require("../../exception/SignetixException.js");
+const { buildOtpEmail } = require("./templates/otpEmailTemplate.js");
 
 class ResendManager {
   /**
@@ -54,11 +55,14 @@ class ResendManager {
       );
     }
 
+    const email = buildOtpEmail({ name, otpCode });
+
     const { data, error } = await this.#resendClient.emails.send({
       from: this.#resendConfigDto.fromEmail,
       to: toEmail,
-      subject: "Your Signetix verification code",
-      html: `<p>Hi ${name},</p><p>Your Signetix verification code is <strong style="font-size:20px">${otpCode}</strong>.</p><p>It expires in 10 minutes. If you didn't request this, you can ignore this email.</p>`,
+      subject: email.subject,
+      html: email.html,
+      text: email.text,
     });
 
     if (error != null) {
