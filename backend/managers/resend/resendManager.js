@@ -3,6 +3,7 @@ require("dotenv").config();
 const { Resend } = require("resend");
 const ResendConfig = require("./models/ResendConfig.js");
 const LoggerFactory = require("../../factories/loggerFactory.js");
+const SignetixException = require("../../exception/SignetixException.js");
 
 class ResendManager {
   /**
@@ -46,12 +47,31 @@ class ResendManager {
   }
 
   async sendOtpEmail(toEmail, otpCode, name = "there") {
-    return this.#resendClient.emails.send({
+    if (this.#resendClient == null) {
+      throw new SignetixException(
+        500,
+        `Resend is not configured - set RESEND_API_KEY and RESEND_FROM_EMAIL, then restart the server`
+      );
+    }
+
+    const { data, error } = await this.#resendClient.emails.send({
       from: this.#resendConfigDto.fromEmail,
       to: toEmail,
       subject: "Your Signetix verification code",
       html: `<p>Hi ${name},</p><p>Your Signetix verification code is <strong style="font-size:20px">${otpCode}</strong>.</p><p>It expires in 10 minutes. If you didn't request this, you can ignore this email.</p>`,
     });
+
+    if (error != null) {
+      LoggerFactory.getApplicationLogger.error(
+        `Resend failed to send OTP email to ${toEmail}: ${error.message ?? error.name ?? "unknown error"}`
+      );
+      throw new SignetixException(
+        502,
+        `Failed to send verification email: ${error.message ?? error.name ?? "unknown Resend error"}`
+      );
+    }
+
+    return data;
   }
 }
 

@@ -70,7 +70,9 @@ class ResendOtpController {
 
       response.json({ status: "pending", channel: "email", to: user.email });
     } catch (exception) {
-      response.status(500).json({ error: exception.message });
+      response
+        .status(exception.status ?? 500)
+        .json({ error: exception.message });
     }
   };
 
