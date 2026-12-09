@@ -29,6 +29,8 @@ class MeetingSocket {
       callSocketMap,
       meetingParticipantMap
     );
+
+    this.meetingLeaveEvent(socket, meetingParticipantMap);
   }
 
   meetingIdEvent(socket, userSocketMap, callSocketMap, meetingParticipantMap) {
@@ -81,6 +83,11 @@ class MeetingSocket {
           callDto.senderPhoneNumber,
           ...callDto.targetPhoneNumbers,
         ],
+        callinitiator: callDto.callinitiator,
+        isVoiceCall: callDto.isVoiceCall,
+        meetingBeginTime: TimeUtils.getCurrentTimeInMilliSeconds(),
+        allParticipantsOncall: false,
+        logged: false,
       });
 
       LoggerFactory.getApplicationLogger.info(
@@ -312,61 +319,57 @@ class MeetingSocket {
     meetingParticipantMap
   ) {
     const disconnectedUser = callSocketMap.get(disconnectedUserSocketId);
+    if (disconnectedUser == null) return;
 
-    if (disconnectedUser) {
-      meetingParticipantMap.set(disconnectedUser.meetingId, {
-        ...meetingParticipantMap.get(disconnectedUser.meetingId),
-        remainingParticipants:
-          meetingParticipantMap.get(disconnectedUser.meetingId)
-            .remainingParticipants - 1,
-      });
+    const participantsObject = meetingParticipantMap.get(
+      disconnectedUser.meetingId
+    );
+    const participants = participantsObject?.participants ?? [];
 
-      const participantsObject = meetingParticipantMap.get(
-        disconnectedUser.meetingId
-      );
+    this.finalizeCall(meetingParticipantMap, disconnectedUser.meetingId);
 
-      //accepted
-      if (
-        participantsObject.allParticipantsOncall &&
-        participantsObject.remainingParticipants == 0
-      ) {
-        const callHistoryDto =
-          MeetingSocketUtils.updateCallHistoryDtoForSuccessfulCall(
-            participantsObject
-          );
-        EventDispatcher.dispatchEvent(
-          EventConstants.CALL_LOG_EVENT,
-          callHistoryDto
-        );
+    participants.forEach((participant) => {
+      const socketId = userSocketMap.get(participant);
+
+      if (socketId && socketId != disconnectedUserSocketId) {
+        signetixSocketIo.to(socketId).emit(`user-disconnected-from-meeting`, {
+          message: `User with the socketId: ${disconnectedUserSocketId} disconnected`,
+          meetingId: disconnectedUser.meetingId,
+        });
       }
+    });
+  }
 
-      //declined
-      if (
-        !participantsObject.allParticipantsOncall &&
-        participantsObject.remainingParticipants == 0
-      ) {
-        const callHistoryDto =
-          MeetingSocketUtils.updateCallHistoryDtoForDeclinedCall(
-            participantsObject
-          );
+  meetingLeaveEvent(socket, meetingParticipantMap) {
+    socket.on("leave-call", (data) => {
+      if (socket.data?.authPhoneNumber == null) return;
+      this.finalizeCall(meetingParticipantMap, data?.meetingId);
+    });
+  }
 
-        EventDispatcher.dispatchEvent(
-          EventConstants.CALL_LOG_EVENT,
-          callHistoryDto
+  finalizeCall(meetingParticipantMap, meetingId) {
+    if (meetingId == null) return;
+
+    const participantsObject = meetingParticipantMap.get(meetingId);
+    if (participantsObject == null || participantsObject.logged) return;
+
+    participantsObject.logged = true;
+
+    const callHistoryDto = participantsObject.allParticipantsOncall
+      ? MeetingSocketUtils.updateCallHistoryDtoForSuccessfulCall(
+          participantsObject
+        )
+      : MeetingSocketUtils.updateCallHistoryDtoForDeclinedCall(
+          participantsObject
         );
-      }
 
-      participantsObject.participants.forEach((participant) => {
-        const socketId = userSocketMap.get(participant);
-
-        if (socketId && socketId != disconnectedUserSocketId) {
-          signetixSocketIo.to(socketId).emit(`user-disconnected-from-meeting`, {
-            message: `User with the socketId: ${disconnectedUserSocketId} disconnected`,
-            meetingId: disconnectedUser.meetingId,
-          });
-        }
-      });
+    if (!participantsObject.allParticipantsOncall) {
+      callHistoryDto.status = MeetingSocketConstants.MISSED;
     }
+
+    EventDispatcher.dispatchEvent(EventConstants.CALL_LOG_EVENT, callHistoryDto);
+
+    meetingParticipantMap.delete(meetingId);
   }
 }
 

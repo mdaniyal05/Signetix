@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { VIDEOSDK_TOKEN } from "@/config/env";
 import { useAuth } from "@/auth/AuthContext";
+import { useSocket } from "@/realtime/SocketContext";
 import { useSettings } from "@/hooks/useSettings";
 
 import { RecognitionStatus } from "@/components/recognition/RecognitionStatus";
@@ -49,6 +50,7 @@ export function CallView({ meetingId, onLeave }: CallViewProps) {
 
   // Caption/transcript/speech language follows the user's PSL preference.
   const { session } = useAuth();
+  const { socket } = useSocket();
   const { data: settings } = useSettings(session?.phoneNumber);
   const language = settings?.pslTranslationLanguage ?? "English";
 
@@ -170,6 +172,11 @@ export function CallView({ meetingId, onLeave }: CallViewProps) {
 
   useSignSpeech(shared.remoteLatest ?? null, speechOn, language);
 
+  const handleLeaveCall = () => {
+    socket?.emit("leave-call", { meetingId });
+    leave();
+  };
+
   if (joinError) {
     return (
       <div className="mx-auto flex h-dvh max-w-md flex-col items-center justify-center gap-4 p-6 text-center">
@@ -231,7 +238,7 @@ export function CallView({ meetingId, onLeave }: CallViewProps) {
         onToggleWebcam={() => toggleWebcam()}
         onToggleRecognition={setRecognitionOn}
         onToggleSpeech={() => setSpeechOn((on) => !on)}
-        onLeave={() => leave()}
+        onLeave={handleLeaveCall}
       />
     </div>
   );

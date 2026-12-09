@@ -216,12 +216,14 @@ class CallHistoryController {
       }
 
       //database validations
+      const uniqueParticipantPhones = [...new Set(callLogDto.participants)];
+
       const participants =
         await ServiceFactory.getUserService.getDocumentsByCustomFilters({
-          phoneNumber: { $in: callLogDto.participants },
+          phoneNumber: { $in: uniqueParticipantPhones },
         });
 
-      if (participants.length != callLogDto.participants.length) {
+      if (participants.length != uniqueParticipantPhones.length) {
         const signetixException = new SignetixException(
           400,
           `Not all phoneNumbers are registered to the User table!`

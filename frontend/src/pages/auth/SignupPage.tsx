@@ -58,7 +58,7 @@ export function SignupPage() {
           />
           <CardTitle className="text-2xl">Create your account</CardTitle>
           <CardDescription>
-            Join Signetix — video calls with PSL recognition
+            Join Signetix. Video calls with PSL recognition
           </CardDescription>
         </CardHeader>
         <CardContent>
