@@ -13,8 +13,8 @@ export function getHandLandmarker(): Promise<HandLandmarker> {
           baseOptions: { modelAssetPath: PSL_HAND_MODEL_URL },
           runningMode: "VIDEO",
           numHands: 2,
-          minHandDetectionConfidence: 0.5,
-          minHandPresenceConfidence: 0.5,
+          minHandDetectionConfidence: 0.7,
+          minHandPresenceConfidence: 0.6,
           minTrackingConfidence: 0.5,
         }),
       )
