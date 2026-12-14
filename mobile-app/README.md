@@ -12,15 +12,17 @@ the crest logo, and the card-based auth screens, dark by default.
 - `src/config/env.ts` — backend REST base URL and Socket.io URL.
 - `src/types/api.ts` — auth DTOs shared in shape with the web.
 - `src/api/` — `client.ts` (fetch client: bearer token, single-flight refresh on 401),
-  `auth.ts`, `otp.ts`.
+  `auth.ts`, `otp.ts`, `users.ts` (lookup by phone), `contacts.ts` (list/set/remove).
 - `src/auth/` — `session-storage.ts` (AsyncStorage + sync in-memory cache),
   `AuthContext.tsx` (login/signup/logout, hydrate-on-start).
 - `src/realtime/` — `SocketContext.tsx` (one authenticated Socket.io connection),
   `PresenceContext.tsx` (online-user tracking, `isOnline`).
+- `src/hooks/` — `useContacts.ts` (load/add/remove contacts for the signed-in user).
 - `src/navigation/` — `RootNavigator.tsx` (hydrate splash, Auth stack vs App stack).
 - `src/theme/` — color tokens, radius tokens, and the `ThemeProvider`/`useTheme` layer.
-- `src/components/ui/` — `Button`, `TextField`, `Card`, `Logo` primitives.
-- `src/screens/` — `auth/{Login,Signup,VerifyEmail}Screen.tsx`, `HomeScreen.tsx`.
+- `src/components/ui/` — `Button`, `TextField`, `Card`, `Logo`, `Avatar` primitives.
+- `src/screens/` — `auth/{Login,Signup,VerifyEmail}Screen.tsx`, `HomeScreen.tsx`,
+  `ContactsScreen.tsx`.
 
 ## Dev loop (physical Android device over USB)
 

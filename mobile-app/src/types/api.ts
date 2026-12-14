@@ -32,3 +32,18 @@ export interface AuthSession {
   profileStatus?: string;
   isVerified?: boolean;
 }
+
+export interface UserRef {
+  _id: string;
+  name: string;
+  phoneNumber: string;
+  profilePicture?: string;
+}
+
+export interface Contact {
+  _id: string;
+  userId: string;
+  contactUserId: UserRef;
+  status: boolean;
+  createdAt?: string;
+}

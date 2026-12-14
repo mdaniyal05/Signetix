@@ -7,6 +7,7 @@ import { LoginScreen } from "../screens/auth/LoginScreen";
 import { SignupScreen } from "../screens/auth/SignupScreen";
 import { VerifyEmailScreen } from "../screens/auth/VerifyEmailScreen";
 import { HomeScreen } from "../screens/HomeScreen";
+import { ContactsScreen } from "../screens/ContactsScreen";
 import type { AppStackParamList, AuthStackParamList } from "./types";
 
 const AuthStack = createNativeStackNavigator<AuthStackParamList>();
@@ -40,6 +41,7 @@ function AppNavigator() {
       }}
     >
       <AppStack.Screen name="Home" component={HomeScreen} />
+      <AppStack.Screen name="Contacts" component={ContactsScreen} />
       <AppStack.Screen name="Verify" component={VerifyEmailScreen} />
     </AppStack.Navigator>
   );

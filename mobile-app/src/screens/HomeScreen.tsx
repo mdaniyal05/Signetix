@@ -29,42 +29,63 @@ export function HomeScreen({ navigation }: Props) {
   return (
     <SafeAreaView style={[styles.safe, { backgroundColor: colors.background }]}>
       <View style={styles.container}>
-        <Card style={styles.card}>
-          <Text style={[styles.caption, { color: colors.mutedForeground }]}>
-            Signed in as
-          </Text>
-          <Text style={[styles.name, { color: colors.cardForeground }]}>
-            {session?.name ?? session?.phoneNumber}
-          </Text>
-
-          <View style={styles.statusRow}>
-            <View style={[styles.dot, { backgroundColor: statusColor }]} />
-            <Text style={[styles.statusLabel, { color: statusColor }]}>
-              {online ? "Online" : "Connecting…"}
+        <View style={styles.stack}>
+          <Card>
+            <Text style={[styles.caption, { color: colors.mutedForeground }]}>
+              Signed in as
             </Text>
-          </View>
+            <Text style={[styles.name, { color: colors.cardForeground }]}>
+              {session?.name ?? session?.phoneNumber}
+            </Text>
 
-          {session && !session.isVerified ? (
-            <Pressable
-              onPress={() => navigation.navigate("Verify")}
-              style={[
-                styles.banner,
-                { backgroundColor: colors.secondary, borderColor: colors.border },
-              ]}
-            >
-              <Text style={[styles.bannerTitle, { color: colors.secondaryForeground }]}>
-                Verify your email
+            <View style={styles.statusRow}>
+              <View style={[styles.dot, { backgroundColor: statusColor }]} />
+              <Text style={[styles.statusLabel, { color: statusColor }]}>
+                {online ? "Online" : "Connecting…"}
               </Text>
-              <Text style={[styles.bannerText, { color: colors.mutedForeground }]}>
-                Confirm your email address to secure your account. Tap to verify.
-              </Text>
-            </Pressable>
-          ) : null}
+            </View>
 
-          <View style={styles.actions}>
-            <Button label="Log out" onPress={logout} />
-          </View>
-        </Card>
+            {session && !session.isVerified ? (
+              <Pressable
+                onPress={() => navigation.navigate("Verify")}
+                style={[
+                  styles.banner,
+                  { backgroundColor: colors.secondary, borderColor: colors.border },
+                ]}
+              >
+                <Text
+                  style={[styles.bannerTitle, { color: colors.secondaryForeground }]}
+                >
+                  Verify your email
+                </Text>
+                <Text style={[styles.bannerText, { color: colors.mutedForeground }]}>
+                  Confirm your email address to secure your account. Tap to verify.
+                </Text>
+              </Pressable>
+            ) : null}
+          </Card>
+
+          <Pressable
+            onPress={() => navigation.navigate("Contacts")}
+            style={({ pressed }) => [
+              styles.navCard,
+              { backgroundColor: colors.card, borderColor: colors.border },
+              pressed ? styles.navPressed : null,
+            ]}
+          >
+            <View style={styles.navText}>
+              <Text style={[styles.navTitle, { color: colors.cardForeground }]}>
+                Contacts
+              </Text>
+              <Text style={[styles.navSubtitle, { color: colors.mutedForeground }]}>
+                People you can call and message
+              </Text>
+            </View>
+            <Text style={[styles.chevron, { color: colors.mutedForeground }]}>›</Text>
+          </Pressable>
+
+          <Button label="Log out" onPress={logout} />
+        </View>
       </View>
     </SafeAreaView>
   );
@@ -79,10 +100,11 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     padding: 16,
   },
-  card: {
+  stack: {
     width: "100%",
     maxWidth: 448,
     alignSelf: "center",
+    gap: 16,
   },
   caption: {
     fontSize: 14,
@@ -122,7 +144,30 @@ const styles = StyleSheet.create({
     fontSize: 14,
     lineHeight: 20,
   },
-  actions: {
-    marginTop: 24,
+  navCard: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 12,
+    borderWidth: 1,
+    borderRadius: radius.xl,
+    padding: 16,
+  },
+  navPressed: {
+    opacity: 0.9,
+  },
+  navText: {
+    flex: 1,
+  },
+  navTitle: {
+    fontSize: 16,
+    fontWeight: "600",
+  },
+  navSubtitle: {
+    marginTop: 2,
+    fontSize: 14,
+  },
+  chevron: {
+    fontSize: 24,
   },
 });

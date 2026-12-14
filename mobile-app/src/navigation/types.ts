@@ -5,5 +5,6 @@ export type AuthStackParamList = {
 
 export type AppStackParamList = {
   Home: undefined;
+  Contacts: undefined;
   Verify: undefined;
 };
