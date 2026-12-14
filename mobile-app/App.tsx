@@ -10,6 +10,8 @@ import {
 
 import { AuthProvider } from "./src/auth/AuthContext";
 import { RootNavigator } from "./src/navigation/RootNavigator";
+import { SocketProvider } from "./src/realtime/SocketContext";
+import { PresenceProvider } from "./src/realtime/PresenceContext";
 import { ThemeProvider, useTheme } from "./src/theme/ThemeContext";
 
 function ThemedApp() {
@@ -48,7 +50,11 @@ function App() {
     <SafeAreaProvider>
       <ThemeProvider>
         <AuthProvider>
-          <ThemedApp />
+          <SocketProvider>
+            <PresenceProvider>
+              <ThemedApp />
+            </PresenceProvider>
+          </SocketProvider>
         </AuthProvider>
       </ThemeProvider>
     </SafeAreaProvider>

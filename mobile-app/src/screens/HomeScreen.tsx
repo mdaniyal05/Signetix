@@ -5,6 +5,8 @@ import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { useAuth } from "../auth/AuthContext";
 import { Button } from "../components/ui/Button";
 import { Card } from "../components/ui/Card";
+import { usePresence } from "../realtime/PresenceContext";
+import { useSocket } from "../realtime/SocketContext";
 import { useTheme } from "../theme/ThemeContext";
 import { radius } from "../theme/tokens";
 import type { AppStackParamList } from "../navigation/types";
@@ -13,7 +15,16 @@ type Props = NativeStackScreenProps<AppStackParamList, "Home">;
 
 export function HomeScreen({ navigation }: Props) {
   const { session, logout } = useAuth();
-  const { colors } = useTheme();
+  const { colors, mode } = useTheme();
+  const { connected } = useSocket();
+  const { isOnline } = usePresence();
+
+  const online = connected && isOnline(session?.phoneNumber);
+  const statusColor = online
+    ? mode === "dark"
+      ? "#22c55e"
+      : "#16a34a"
+    : colors.mutedForeground;
 
   return (
     <SafeAreaView style={[styles.safe, { backgroundColor: colors.background }]}>
@@ -25,6 +36,13 @@ export function HomeScreen({ navigation }: Props) {
           <Text style={[styles.name, { color: colors.cardForeground }]}>
             {session?.name ?? session?.phoneNumber}
           </Text>
+
+          <View style={styles.statusRow}>
+            <View style={[styles.dot, { backgroundColor: statusColor }]} />
+            <Text style={[styles.statusLabel, { color: statusColor }]}>
+              {online ? "Online" : "Connecting…"}
+            </Text>
+          </View>
 
           {session && !session.isVerified ? (
             <Pressable
@@ -73,6 +91,21 @@ const styles = StyleSheet.create({
     marginTop: 2,
     fontSize: 20,
     fontWeight: "600",
+  },
+  statusRow: {
+    marginTop: 8,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+  },
+  dot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+  },
+  statusLabel: {
+    fontSize: 14,
+    fontWeight: "500",
   },
   banner: {
     marginTop: 20,
