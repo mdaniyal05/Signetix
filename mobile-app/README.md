@@ -9,20 +9,31 @@ the crest logo, and the card-based auth screens, dark by default.
 
 ## Structure
 
-- `src/config/env.ts` — backend REST base URL and Socket.io URL.
+- `src/config/env.ts` — backend REST base URL, Socket.io URL, and the VideoSDK token.
+- `src/config/secrets.ts` — the VideoSDK JWT (gitignored; copy from `secrets.example.ts`).
 - `src/types/api.ts` — auth DTOs shared in shape with the web.
 - `src/api/` — `client.ts` (fetch client: bearer token, single-flight refresh on 401),
   `auth.ts`, `otp.ts`, `users.ts` (lookup by phone), `contacts.ts` (list/set/remove).
+- `src/lib/videosdk.ts` — VideoSDK room create/validate (`/v2/rooms`).
 - `src/auth/` — `session-storage.ts` (AsyncStorage + sync in-memory cache),
   `AuthContext.tsx` (login/signup/logout, hydrate-on-start).
 - `src/realtime/` — `SocketContext.tsx` (one authenticated Socket.io connection),
-  `PresenceContext.tsx` (online-user tracking, `isOnline`).
+  `PresenceContext.tsx` (online-user tracking, `isOnline`),
+  `CallSignalingContext.tsx` (outgoing/incoming call signaling + the incoming-call dialog).
 - `src/hooks/` — `useContacts.ts` (load/add/remove contacts for the signed-in user).
-- `src/navigation/` — `RootNavigator.tsx` (hydrate splash, Auth stack vs App stack).
+- `src/navigation/` — `RootNavigator.tsx` (hydrate splash, Auth stack vs App stack),
+  `navigationRef.ts` (navigate to the call from outside a screen).
 - `src/theme/` — color tokens, radius tokens, and the `ThemeProvider`/`useTheme` layer.
 - `src/components/ui/` — `Button`, `TextField`, `Card`, `Logo`, `Avatar` primitives.
 - `src/screens/` — `auth/{Login,Signup,VerifyEmail}Screen.tsx`, `HomeScreen.tsx`,
-  `ContactsScreen.tsx`.
+  `ContactsScreen.tsx`, `CallScreen.tsx` (VideoSDK room: participant grid + mic/camera/leave).
+
+## Secrets
+
+Calling needs a VideoSDK token. Copy `src/config/secrets.example.ts` to
+`src/config/secrets.ts` and set `VIDEOSDK_TOKEN` to a valid VideoSDK JWT (the same token the
+web app uses in `frontend/.env`). `secrets.ts` is gitignored; `env.ts` re-exports the token and
+`hasVideoSdkToken()` guards the call buttons.
 
 ## Dev loop (physical Android device over USB)
 

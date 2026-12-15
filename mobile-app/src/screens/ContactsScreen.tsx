@@ -12,6 +12,7 @@ import {
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { Phone, Video } from "lucide-react-native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 
 import { ApiError } from "../api/client";
@@ -22,6 +23,7 @@ import { Avatar } from "../components/ui/Avatar";
 import { Button } from "../components/ui/Button";
 import { TextField } from "../components/ui/TextField";
 import { useContacts } from "../hooks/useContacts";
+import { useCallSignaling } from "../realtime/CallSignalingContext";
 import { usePresence } from "../realtime/PresenceContext";
 import { useTheme } from "../theme/ThemeContext";
 import { radius } from "../theme/tokens";
@@ -36,6 +38,7 @@ export function ContactsScreen({ navigation }: Props) {
   const { colors } = useTheme();
   const { contacts, isLoading, error, reload } = useContacts(ownPhone);
   const { isOnline } = usePresence();
+  const { startCall } = useCallSignaling();
 
   const [addOpen, setAddOpen] = useState(false);
   const [phoneInput, setPhoneInput] = useState("");
@@ -172,6 +175,28 @@ export function ContactsScreen({ navigation }: Props) {
                       {contact.contactUserId.phoneNumber}
                     </Text>
                   </View>
+                  <Pressable
+                    onPress={() =>
+                      startCall([contact.contactUserId.phoneNumber], true)
+                    }
+                    hitSlop={8}
+                    style={styles.callBtn}
+                    accessibilityRole="button"
+                    accessibilityLabel="Voice call"
+                  >
+                    <Phone size={20} color={colors.primary} />
+                  </Pressable>
+                  <Pressable
+                    onPress={() =>
+                      startCall([contact.contactUserId.phoneNumber], false)
+                    }
+                    hitSlop={8}
+                    style={styles.callBtn}
+                    accessibilityRole="button"
+                    accessibilityLabel="Video call"
+                  >
+                    <Video size={20} color={colors.primary} />
+                  </Pressable>
                   <Pressable
                     onPress={() => confirmRemove(contact)}
                     hitSlop={8}
@@ -341,6 +366,9 @@ const styles = StyleSheet.create({
     fontSize: 14,
   },
   moreBtn: {
+    paddingHorizontal: 4,
+  },
+  callBtn: {
     paddingHorizontal: 4,
   },
   more: {

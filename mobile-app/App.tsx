@@ -10,6 +10,8 @@ import {
 
 import { AuthProvider } from "./src/auth/AuthContext";
 import { RootNavigator } from "./src/navigation/RootNavigator";
+import { navigationRef } from "./src/navigation/navigationRef";
+import { CallSignalingProvider } from "./src/realtime/CallSignalingContext";
 import { SocketProvider } from "./src/realtime/SocketContext";
 import { PresenceProvider } from "./src/realtime/PresenceContext";
 import { ThemeProvider, useTheme } from "./src/theme/ThemeContext";
@@ -38,7 +40,7 @@ function ThemedApp() {
         barStyle={mode === "dark" ? "light-content" : "dark-content"}
         backgroundColor={colors.background}
       />
-      <NavigationContainer theme={navigationTheme}>
+      <NavigationContainer ref={navigationRef} theme={navigationTheme}>
         <RootNavigator />
       </NavigationContainer>
     </>
@@ -52,7 +54,9 @@ function App() {
         <AuthProvider>
           <SocketProvider>
             <PresenceProvider>
-              <ThemedApp />
+              <CallSignalingProvider>
+                <ThemedApp />
+              </CallSignalingProvider>
             </PresenceProvider>
           </SocketProvider>
         </AuthProvider>

@@ -6,5 +6,6 @@ export type AuthStackParamList = {
 export type AppStackParamList = {
   Home: undefined;
   Contacts: undefined;
+  Call: { meetingId: string; isVoiceCall: boolean };
   Verify: undefined;
 };
