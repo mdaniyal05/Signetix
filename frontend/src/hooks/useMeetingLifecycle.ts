@@ -17,6 +17,7 @@ function tokenSecondsLeft(token: string): number | null {
 }
 
 const JOIN_TIMEOUT_MS = 15000;
+const RING_TIMEOUT_MS = 60000;
 
 export function useMeetingLifecycle(meetingId: string, onLeave: () => void) {
   const [joined, setJoined] = useState(false);
@@ -110,6 +111,20 @@ export function useMeetingLifecycle(meetingId: string, onLeave: () => void) {
       socket.off("call-declined", onDeclined);
     };
   }, [socket]);
+
+  const answeredRef = useRef(false);
+  const remoteCount = meeting.participants.size;
+  useEffect(() => {
+    if (remoteCount > 0) answeredRef.current = true;
+  }, [remoteCount]);
+
+  useEffect(() => {
+    if (!joined) return;
+    const timer = window.setTimeout(() => {
+      if (!answeredRef.current) endCallRef.current();
+    }, RING_TIMEOUT_MS);
+    return () => window.clearTimeout(timer);
+  }, [joined]);
 
   return { joined, joinError, handleLeaveCall, ...meeting };
 }

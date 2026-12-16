@@ -44,6 +44,8 @@ const CallSignalingContext = createContext<CallSignalingValue>({
   startCall: async () => undefined,
 });
 
+const RING_TIMEOUT_MS = 60000;
+
 /** Call ring signaling over Socket.io: places outgoing calls and shows incoming offers as a dialog. */
 export function CallSignalingProvider({ children }: { children: ReactNode }) {
   const { socket } = useSocket();
@@ -74,6 +76,12 @@ export function CallSignalingProvider({ children }: { children: ReactNode }) {
       socket.off("meeting-id-failed", onFailed);
     };
   }, [socket]);
+
+  useEffect(() => {
+    if (!incoming) return;
+    const timer = window.setTimeout(() => setIncoming(null), RING_TIMEOUT_MS);
+    return () => window.clearTimeout(timer);
+  }, [incoming]);
 
   const startCall = useCallback(
     async (targetPhoneNumbers: string[], isVoiceCall = false) => {
