@@ -19,6 +19,15 @@ export interface TranscriptEntry {
   at: number;
 }
 
+export interface RemoteCaptionEntry extends TranscriptEntry {
+  speakerId: string;
+  speakerName: string;
+}
+
+export interface DisplayEntry extends TranscriptEntry {
+  speaker: string;
+}
+
 export type ConnectionStatus =
   | "idle"
   | "connecting"
