@@ -24,6 +24,7 @@ import {
 } from "@/components/ui/dialog";
 import { hasVideoSdkToken } from "@/config/env";
 import { createMeeting } from "@/lib/videosdk";
+import { useRingtone } from "@/hooks/useRingtone";
 
 interface IncomingCall {
   meetingId: string;
@@ -82,6 +83,8 @@ export function CallSignalingProvider({ children }: { children: ReactNode }) {
     const timer = window.setTimeout(() => setIncoming(null), RING_TIMEOUT_MS);
     return () => window.clearTimeout(timer);
   }, [incoming]);
+
+  useRingtone(incoming !== null);
 
   const startCall = useCallback(
     async (targetPhoneNumbers: string[], isVoiceCall = false) => {
