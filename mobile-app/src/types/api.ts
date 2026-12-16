@@ -47,3 +47,5 @@ export interface Contact {
   status: boolean;
   createdAt?: string;
 }
+
+export type PslLanguage = "English" | "Urdu";

@@ -84,6 +84,25 @@ export function HomeScreen({ navigation }: Props) {
             <Text style={[styles.chevron, { color: colors.mutedForeground }]}>›</Text>
           </Pressable>
 
+          <Pressable
+            onPress={() => navigation.navigate("Recognition")}
+            style={({ pressed }) => [
+              styles.navCard,
+              { backgroundColor: colors.card, borderColor: colors.border },
+              pressed ? styles.navPressed : null,
+            ]}
+          >
+            <View style={styles.navText}>
+              <Text style={[styles.navTitle, { color: colors.cardForeground }]}>
+                Recognition
+              </Text>
+              <Text style={[styles.navSubtitle, { color: colors.mutedForeground }]}>
+                Translate PSL signs from your camera
+              </Text>
+            </View>
+            <Text style={[styles.chevron, { color: colors.mutedForeground }]}>›</Text>
+          </Pressable>
+
           <Button label="Log out" onPress={logout} />
         </View>
       </View>
