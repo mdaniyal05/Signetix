@@ -94,5 +94,22 @@ export function useMeetingLifecycle(meetingId: string, onLeave: () => void) {
     leave();
   };
 
+  const endCallRef = useRef<() => void>(() => {});
+  useEffect(() => {
+    endCallRef.current = () => {
+      handleLeaveCall();
+      onLeave();
+    };
+  });
+
+  useEffect(() => {
+    if (!socket) return;
+    const onDeclined = () => endCallRef.current();
+    socket.on("call-declined", onDeclined);
+    return () => {
+      socket.off("call-declined", onDeclined);
+    };
+  }, [socket]);
+
   return { joined, joinError, handleLeaveCall, ...meeting };
 }

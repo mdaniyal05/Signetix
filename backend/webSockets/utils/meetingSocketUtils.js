@@ -51,6 +51,7 @@ class MeetingSocketUtils {
       meetingBeginTime: TimeUtils.getCurrentTimeInMilliSeconds(),
       allParticipantsOncall: false,
       isVoiceCall: callDto.isVoiceCall,
+      declined: true,
     };
   }
 

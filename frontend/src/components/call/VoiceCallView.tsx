@@ -8,7 +8,6 @@ import { Button } from "@/components/ui/button";
 import { useAuth } from "@/auth/AuthContext";
 import { usersApi } from "@/api/users";
 import { usePresence } from "@/realtime/PresenceContext";
-import { useSocket } from "@/realtime/SocketContext";
 import { formatDuration, initials } from "@/lib/format";
 import { useMeetingLifecycle } from "@/hooks/useMeetingLifecycle";
 
@@ -83,7 +82,6 @@ export function VoiceCallView({
     localMicOn,
   } = useMeetingLifecycle(meetingId, onLeave);
   const { isOnline } = usePresence();
-  const { socket } = useSocket();
   const { session } = useAuth();
 
   const { data: peer } = useQuery({
@@ -117,15 +115,6 @@ export function VoiceCallView({
       endCallRef.current();
     }
   }, [connected]);
-
-  useEffect(() => {
-    if (!socket) return;
-    const onDeclined = () => endCallRef.current();
-    socket.on("call-declined", onDeclined);
-    return () => {
-      socket.off("call-declined", onDeclined);
-    };
-  }, [socket]);
 
   const [elapsed, setElapsed] = useState(0);
   useEffect(() => {

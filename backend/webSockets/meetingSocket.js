@@ -364,7 +364,9 @@ class MeetingSocket {
         );
 
     if (!participantsObject.allParticipantsOncall) {
-      callHistoryDto.status = MeetingSocketConstants.MISSED;
+      callHistoryDto.status = participantsObject.declined
+        ? MeetingSocketConstants.DECLINED
+        : MeetingSocketConstants.MISSED;
     }
 
     EventDispatcher.dispatchEvent(EventConstants.CALL_LOG_EVENT, callHistoryDto);
