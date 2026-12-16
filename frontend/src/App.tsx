@@ -1,10 +1,11 @@
 import { lazy, Suspense } from "react";
-import { Navigate, Route, Routes } from "react-router-dom";
+import { Navigate, Outlet, Route, Routes } from "react-router-dom";
 import { Loader2 } from "lucide-react";
 
 import { useAuth } from "@/auth/AuthContext";
 import { ProtectedRoute } from "@/auth/ProtectedRoute";
 import { AppLayout } from "@/components/layout/AppLayout";
+import { PresenceProvider } from "@/realtime/PresenceContext";
 import { LandingPage } from "@/pages/LandingPage";
 import { DashboardPage } from "@/pages/DashboardPage";
 import { ChatsPage } from "@/pages/ChatsPage";
@@ -39,6 +40,14 @@ function RouteFallback() {
   );
 }
 
+function PresenceLayout() {
+  return (
+    <PresenceProvider>
+      <Outlet />
+    </PresenceProvider>
+  );
+}
+
 export default function App() {
   return (
     <Suspense fallback={<RouteFallback />}>
@@ -49,15 +58,17 @@ export default function App() {
         <Route path="/recognition-test" element={<RecognitionTestPage />} />
 
         <Route element={<ProtectedRoute />}>
-          <Route path="/verify" element={<VerifyEmailPage />} />
-          <Route path="/call/:meetingId" element={<CallPage />} />
-          <Route element={<AppLayout />}>
-            <Route path="/dashboard" element={<DashboardPage />} />
-            <Route path="/chats" element={<ChatsPage />} />
-            <Route path="/chats/:chatId" element={<ChatsPage />} />
-            <Route path="/contacts" element={<ContactsPage />} />
-            <Route path="/history" element={<CallHistoryPage />} />
-            <Route path="/settings" element={<SettingsPage />} />
+          <Route element={<PresenceLayout />}>
+            <Route path="/verify" element={<VerifyEmailPage />} />
+            <Route path="/call/:meetingId" element={<CallPage />} />
+            <Route element={<AppLayout />}>
+              <Route path="/dashboard" element={<DashboardPage />} />
+              <Route path="/chats" element={<ChatsPage />} />
+              <Route path="/chats/:chatId" element={<ChatsPage />} />
+              <Route path="/contacts" element={<ContactsPage />} />
+              <Route path="/history" element={<CallHistoryPage />} />
+              <Route path="/settings" element={<SettingsPage />} />
+            </Route>
           </Route>
         </Route>
 

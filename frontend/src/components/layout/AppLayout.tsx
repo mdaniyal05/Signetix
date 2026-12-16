@@ -12,7 +12,6 @@ import {
 import { useAuth } from "@/auth/AuthContext";
 import { useChatRealtime } from "@/hooks/useChatRealtime";
 import { CallSignalingProvider } from "@/realtime/CallSignalingProvider";
-import { PresenceProvider } from "@/realtime/PresenceContext";
 import { UserAvatar } from "@/components/common/UserAvatar";
 import { Button } from "@/components/ui/button";
 import {
@@ -55,7 +54,6 @@ export function AppLayout() {
   };
 
   return (
-    <PresenceProvider>
     <CallSignalingProvider>
       <div className="flex h-screen bg-muted/30">
         <aside className="hidden w-64 shrink-0 flex-col border-r bg-background sm:flex">
@@ -148,7 +146,6 @@ export function AppLayout() {
         </div>
       </div>
     </CallSignalingProvider>
-    </PresenceProvider>
   );
 }
 

@@ -95,7 +95,9 @@ export function CallSignalingProvider({ children }: { children: ReactNode }) {
           isOnCall: true,
           callinitiator: myPhone,
         });
-        navigate(`/call/${meetingId}`);
+        navigate(`/call/${meetingId}${isVoiceCall ? "?voice=1" : ""}`, {
+          state: { peerPhone: targetPhoneNumbers[0] },
+        });
       } catch (error) {
         toast.error("Could not start the call", {
           description: error instanceof Error ? error.message : undefined,
@@ -116,8 +118,12 @@ export function CallSignalingProvider({ children }: { children: ReactNode }) {
       callinitiator: incoming.callinitiator,
     });
     const meetingId = incoming.meetingId;
+    const isVoiceCall = incoming.isVoiceCall;
+    const peerPhone = incoming.senderPhoneNumber;
     setIncoming(null);
-    navigate(`/call/${meetingId}`);
+    navigate(`/call/${meetingId}${isVoiceCall ? "?voice=1" : ""}`, {
+      state: { peerPhone },
+    });
   }, [incoming, socket, myPhone, navigate]);
 
   const declineCall = useCallback(() => {

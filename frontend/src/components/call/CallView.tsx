@@ -1,12 +1,8 @@
-import { useEffect, useMemo, useRef, useState } from "react";
-import { useMeeting } from "@videosdk.live/react-sdk";
+import { useMemo, useState } from "react";
 import { Loader2 } from "lucide-react";
-import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
-import { VIDEOSDK_TOKEN } from "@/config/env";
 import { useAuth } from "@/auth/AuthContext";
-import { useSocket } from "@/realtime/SocketContext";
 import { useSettings } from "@/hooks/useSettings";
 
 import { RecognitionStatus } from "@/components/recognition/RecognitionStatus";
@@ -15,6 +11,7 @@ import { useLocalWebcamStream } from "@/hooks/useLocalWebcamStream";
 import { usePslRecognition } from "@/hooks/usePslRecognition";
 import { useSignSpeech, speechSupported } from "@/hooks/useSignSpeech";
 import { useSharedCaptions } from "@/hooks/useSharedCaptions";
+import { useMeetingLifecycle } from "@/hooks/useMeetingLifecycle";
 import { transcriptToSentence } from "@/lib/recognition-state";
 import { signLabel } from "@/lib/psl-translations";
 import type { DisplayEntry } from "@/types/recognition";
@@ -27,111 +24,27 @@ interface CallViewProps {
   onLeave: () => void;
 }
 
-/** Seconds until the token expires (negative = already expired), or null if undecodable. */
-function tokenSecondsLeft(token: string): number | null {
-  try {
-    const payload = JSON.parse(atob(token.split(".")[1] ?? ""));
-    return typeof payload.exp === "number"
-      ? payload.exp - Math.floor(Date.now() / 1000)
-      : null;
-  } catch {
-    return null;
-  }
-}
-
-const JOIN_TIMEOUT_MS = 15000;
-
 /** Inner meeting UI; must be rendered inside a VideoSDK <MeetingProvider>. */
 export function CallView({ meetingId, onLeave }: CallViewProps) {
-  const [joined, setJoined] = useState(false);
-  const [joinError, setJoinError] = useState<string | null>(null);
   const [recognitionOn, setRecognitionOn] = useState(true);
   const [speechOn, setSpeechOn] = useState(true);
 
-  // Caption/transcript/speech language follows the user's PSL preference.
   const { session } = useAuth();
-  const { socket } = useSocket();
   const { data: settings } = useSettings(session?.phoneNumber);
   const language = settings?.pslTranslationLanguage ?? "English";
 
   const {
-    join,
-    leave,
+    joined,
+    joinError,
+    handleLeaveCall,
     toggleMic,
     toggleWebcam,
     participants,
     localParticipant,
     localMicOn,
     localWebcamOn,
-  } = useMeeting({
-    onMeetingJoined: () => {
-      joinedRef.current = true;
-      setJoined(true);
-    },
-    onMeetingLeft: onLeave,
-    // Surface the real reason the camera/mic fails instead of failing silently.
-    onError: (error) => {
-      console.error("[VideoSDK error]", error);
-      toast.error("Video call error", {
-        description:
-          (error as { message?: string })?.message ?? JSON.stringify(error),
-      });
-    },
-  });
+  } = useMeetingLifecycle(meetingId, onLeave);
 
-  const joinedRef = useRef(false);
-  // When join() last actually fired, to debounce rapid re-calls.
-  const lastJoinAtRef = useRef(0);
-
-  // Debounced join; avoids spawning a duplicate "ghost" participant.
-  useEffect(() => {
-    const secondsLeft = tokenSecondsLeft(VIDEOSDK_TOKEN);
-    if (secondsLeft !== null && secondsLeft <= 0) {
-      setJoinError(
-        "Your VideoSDK token has expired. Generate a new one and update VITE_VIDEOSDK_TOKEN, then redeploy.",
-      );
-      return;
-    }
-
-    const safeJoin = () => {
-      if (joinedRef.current) return;
-      if (Date.now() - lastJoinAtRef.current < 2500) return;
-      lastJoinAtRef.current = Date.now();
-      join();
-    };
-
-    safeJoin();
-    const retry = window.setInterval(() => {
-      if (joinedRef.current) {
-        window.clearInterval(retry);
-        return;
-      }
-      safeJoin();
-    }, 2000);
-
-    return () => window.clearInterval(retry);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  // If the meeting never connects, surface it instead of spinning forever.
-  useEffect(() => {
-    if (joined || joinError) return;
-    const timer = window.setTimeout(() => {
-      if (!joined) {
-        console.error("[VideoSDK] join timed out", {
-          tokenPresent: VIDEOSDK_TOKEN.trim().length > 0,
-          tokenSecondsLeft: tokenSecondsLeft(VIDEOSDK_TOKEN),
-          meetingId,
-        });
-        setJoinError(
-          "Couldn't connect to the meeting. This is usually an expired or invalid VideoSDK token — check VITE_VIDEOSDK_TOKEN in Vercel, then redeploy.",
-        );
-      }
-    }, JOIN_TIMEOUT_MS);
-    return () => window.clearTimeout(timer);
-  }, [joined, joinError, meetingId]);
-
-  // One tile per participant, yours first; VideoSDK's map excludes the local user.
   const participantIds = useMemo(() => {
     const ids = new Set<string>();
     if (localParticipant?.id) ids.add(localParticipant.id);
@@ -145,10 +58,8 @@ export function CallView({ meetingId, onLeave }: CallViewProps) {
     enabled: recognitionOn && localWebcamOn,
   });
 
-  // Broadcast my signs and receive others' (recognition reads only the local camera).
   const shared = useSharedCaptions(recognition.latest, localParticipant?.id);
 
-  // Merge my transcript ("You") with the remote participants', oldest first.
   const transcript = useMemo<DisplayEntry[]>(() => {
     const mine: DisplayEntry[] = recognition.transcript.map((entry) => ({
       ...entry,
@@ -172,11 +83,6 @@ export function CallView({ meetingId, onLeave }: CallViewProps) {
 
   useSignSpeech(shared.remoteLatest ?? null, speechOn, language);
 
-  const handleLeaveCall = () => {
-    socket?.emit("leave-call", { meetingId });
-    leave();
-  };
-
   if (joinError) {
     return (
       <div className="mx-auto flex h-dvh max-w-md flex-col items-center justify-center gap-4 p-6 text-center">
@@ -193,7 +99,7 @@ export function CallView({ meetingId, onLeave }: CallViewProps) {
     return (
       <div className="flex h-dvh flex-col items-center justify-center gap-3 text-muted-foreground">
         <Loader2 className="size-8 animate-spin" />
-        <p>Joining meeting…</p>
+        <p>Joining meeting</p>
       </div>
     );
   }
