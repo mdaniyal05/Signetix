@@ -1,10 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useParticipant } from "@videosdk.live/react-sdk";
+import { useQuery } from "@tanstack/react-query";
 import { Loader2, Mic, MicOff, PhoneOff } from "lucide-react";
 
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
+import { useAuth } from "@/auth/AuthContext";
+import { usersApi } from "@/api/users";
 import { usePresence } from "@/realtime/PresenceContext";
+import { useSocket } from "@/realtime/SocketContext";
 import { formatDuration, initials } from "@/lib/format";
 import { useMeetingLifecycle } from "@/hooks/useMeetingLifecycle";
 
@@ -18,11 +22,20 @@ function streamTrack(stream: unknown): MediaStreamTrack | undefined {
   return (stream as { track?: MediaStreamTrack } | undefined)?.track;
 }
 
-function VoiceParticipant({ participantId }: { participantId: string }) {
+function VoiceParticipant({
+  participantId,
+  localPicture,
+  peerPicture,
+}: {
+  participantId: string;
+  localPicture?: string;
+  peerPicture?: string;
+}) {
   const { micStream, displayName, micOn, isLocal } =
     useParticipant(participantId);
   const audioRef = useRef<HTMLAudioElement>(null);
   const name = displayName || "Guest";
+  const picture = isLocal ? localPicture : peerPicture;
 
   useEffect(() => {
     const audio = audioRef.current;
@@ -36,6 +49,7 @@ function VoiceParticipant({ participantId }: { participantId: string }) {
     <div className="flex flex-col items-center gap-3">
       <div className="relative">
         <Avatar className="size-28 border bg-card">
+          {picture ? <AvatarImage src={picture} alt={name} /> : null}
           <AvatarFallback className="text-2xl font-medium">
             {initials(name)}
           </AvatarFallback>
@@ -55,7 +69,6 @@ function VoiceParticipant({ participantId }: { participantId: string }) {
   );
 }
 
-/** Audio-only call UI; must be rendered inside a VideoSDK <MeetingProvider>. */
 export function VoiceCallView({
   meetingId,
   peerPhone,
@@ -70,6 +83,14 @@ export function VoiceCallView({
     localMicOn,
   } = useMeetingLifecycle(meetingId, onLeave);
   const { isOnline } = usePresence();
+  const { socket } = useSocket();
+  const { session } = useAuth();
+
+  const { data: peer } = useQuery({
+    queryKey: ["user", "by-phone", peerPhone ?? ""],
+    queryFn: () => usersApi.getByPhone(peerPhone!),
+    enabled: Boolean(peerPhone),
+  });
 
   const participantIds = useMemo(() => {
     const ids = new Set<string>();
@@ -79,6 +100,33 @@ export function VoiceCallView({
   }, [participants, localParticipant]);
 
   const connected = participantIds.length > 1;
+
+  const endCallRef = useRef<() => void>(() => {});
+  useEffect(() => {
+    endCallRef.current = () => {
+      handleLeaveCall();
+      onLeave();
+    };
+  });
+
+  const wasConnectedRef = useRef(false);
+  useEffect(() => {
+    if (connected) {
+      wasConnectedRef.current = true;
+    } else if (wasConnectedRef.current) {
+      endCallRef.current();
+    }
+  }, [connected]);
+
+  useEffect(() => {
+    if (!socket) return;
+    const onDeclined = () => endCallRef.current();
+    socket.on("call-declined", onDeclined);
+    return () => {
+      socket.off("call-declined", onDeclined);
+    };
+  }, [socket]);
+
   const [elapsed, setElapsed] = useState(0);
   useEffect(() => {
     if (!connected) return;
@@ -104,20 +152,28 @@ export function VoiceCallView({
   if (!connected) {
     const peerOnline = !!peerPhone && isOnline(peerPhone);
     const peerOffline = !!peerPhone && !peerOnline;
+    const peerName = peer?.name ?? "";
     return (
       <div className="flex h-dvh flex-col items-center justify-between p-6">
         <p className="pt-6 text-sm text-muted-foreground">Voice call</p>
 
         <div className="flex flex-col items-center gap-5 text-center">
-          <Loader2 className="size-10 animate-spin text-muted-foreground" />
-          <div>
-            <p className="text-lg font-medium">
+          <Avatar className="size-28 border bg-card">
+            {peer?.profilePicture ? (
+              <AvatarImage src={peer.profilePicture} alt={peerName} />
+            ) : null}
+            <AvatarFallback className="text-2xl font-medium">
+              {initials(peerName)}
+            </AvatarFallback>
+          </Avatar>
+          {peerName ? <p className="text-lg font-medium">{peerName}</p> : null}
+          <div className="flex flex-col items-center gap-2">
+            <Loader2 className="size-6 animate-spin text-muted-foreground" />
+            <p className="text-sm text-muted-foreground">
               {peerOnline ? "Ringing" : "Connecting"}
             </p>
             {peerOffline ? (
-              <p className="mt-1 text-sm text-muted-foreground">
-                User is not online
-              </p>
+              <p className="text-sm text-muted-foreground">User is not online</p>
             ) : null}
           </div>
         </div>
@@ -141,7 +197,12 @@ export function VoiceCallView({
 
       <div className="flex flex-wrap items-center justify-center gap-12">
         {participantIds.map((id) => (
-          <VoiceParticipant key={id} participantId={id} />
+          <VoiceParticipant
+            key={id}
+            participantId={id}
+            localPicture={session?.profilePicture}
+            peerPicture={peer?.profilePicture}
+          />
         ))}
       </div>
 
