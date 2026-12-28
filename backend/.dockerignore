@@ -1,0 +1,11 @@
+node_modules
+npm-debug.log
+.env
+.env.example
+.git
+.gitignore
+.prettierrc
+.prettierignore
+test_routes.sh
+Dockerfile
+.dockerignore
