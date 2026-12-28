@@ -7,7 +7,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 WORKDIR /app
 
 COPY requirements-serve.txt .
-RUN pip install --no-cache-dir --timeout 180 --retries 15 -r requirements-serve.txt
+RUN --mount=type=cache,target=/root/.cache/pip pip install --timeout 180 --retries 15 -r requirements-serve.txt
 
 COPY . .
 
