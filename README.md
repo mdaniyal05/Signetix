@@ -136,15 +136,43 @@ One honest caveat: the held out test is made of unseen clips from the same signe
 
 ```text
 Signetix/
-  ml/         Python recognition pipeline: training scripts and the real time inference server
-  frontend/   React and TypeScript web app
-  backend/    Node, Express, Socket.io, and MongoDB API
-  README.md   this file
+  ml/                 Python recognition pipeline: training scripts and the real time inference server
+  frontend/           React and TypeScript web app
+  backend/            Node, Express, Socket.io, and MongoDB API
+  scripts/            PowerShell helpers to build, start, and stop the Docker stack
+  docker-compose.yml  the three service local Docker stack
+  Signetix.exe        one click Windows launcher for the Docker stack
+  README.md           this file
 ```
 
 Inside `ml/` the important pieces are `config.py` for all constants, `src/feature_builder.py` for the landmark to feature conversion, `src/segmentation.py` and `src/dataset_builder.py` for building the dataset, `src/train.py` and `src/evaluate.py` for training and scoring, `src/realtime_recognizer.py` for the streaming logic, and `src/inference_server.py` for the WebSocket server.
 
 ## Running it locally
+
+You can bring the whole stack up at once with Docker, which is the quickest way to see the app running, or start each service by hand as described below, which is better while you are developing one of them.
+
+### Run the whole stack with Docker
+
+This runs the backend, ML, and frontend as three containers from one Docker Compose file. The database is not containerized; the backend keeps using the MongoDB Atlas connection string in `backend/.env`, so Atlas Network Access must allow this machine. You need Docker Desktop installed, and ports 5173, 8080, and 8000 free, so stop any locally running frontend, backend, or ML service first.
+
+For a one click start, double click `Signetix.exe` in the repository root. It starts Docker Desktop if it is not already running, builds the three images on the first run, waits until all three services report healthy, and opens the app at `http://localhost:5173`. Run `Signetix.exe --stop` to bring the stack down.
+
+The same actions are available from PowerShell under `scripts/`:
+
+- `scripts\up.ps1` builds and starts the stack, waits for health, then prints the URLs.
+- `scripts\down.ps1` stops and removes the containers.
+- `scripts\logs.ps1` follows the logs. Add `-Service backend`, `ml`, or `frontend` to follow one service.
+- `scripts\status.ps1` shows the container and health state.
+- `scripts\rebuild.ps1` rebuilds the images without the cache.
+- `scripts\build-launcher.ps1` recompiles `Signetix.exe` from `scripts/launcher/Signetix.cs`.
+
+Or drive Docker Compose directly:
+
+```bash
+docker compose up -d --build
+```
+
+The frontend is published on `http://localhost:5173`, the backend on `http://localhost:8080`, and the ML service on `http://localhost:8000`. Because the frontend reads its `VITE_` values at build time, rebuild its image after changing any of them.
 
 ### Prerequisites
 
