@@ -296,7 +296,7 @@ export function LandingPage() {
               style={{ animationDelay: "0.14s" }}
             >
               Signetix recognizes Pakistan Sign Language during a video call and speaks it
-              aloud, so a Deaf friend and a hearing friend can simply talk, in one shared
+              aloud, so a deaf, a mute or a hearing friend can simply talk, in one shared
               conversation.
             </p>
             <div
